@@ -40,6 +40,8 @@ Next run command :
 curl -s https://raw.githubusercontent.com/atao/raspberrypi-setup/main/install.sh | bash -s -- all
 ```
 
+At the end, the script upgrades the system packages (`apt upgrade`). This step is skipped when the last upgrade done by the script is less than an hour old, so running it several times in a row (one tag after another, for example) doesn't upgrade each time. The time of the last upgrade is stored in `~/.local/state/raspberrypi-setup/last-upgrade`: delete this file to force the upgrade.
+
 ## Ansible
 
 To setup run the following command :

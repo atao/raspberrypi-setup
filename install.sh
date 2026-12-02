@@ -56,8 +56,21 @@ cd "$installdir"
 ansible-playbook playbook.yml -i hosts --tags "$1" "${@:2}"
 cd - >/dev/null
 
-shw_info "Upgrade packages...\n\n"
-sudo apt upgrade -y
+# Mise à jour des paquets, sautée si la dernière date de moins d'une heure
+# (relances successives du script). L'horodatage est propre à l'utilisateur.
+upgrade_stamp="${XDG_STATE_HOME:-$HOME/.local/state}/raspberrypi-setup/last-upgrade"
+upgrade_interval=3600
+
+if [ -f "$upgrade_stamp" ] \
+    && [ $(( $(date +%s) - $(stat -c %Y "$upgrade_stamp") )) -lt "$upgrade_interval" ]; then
+    shw_info "Packages upgraded less than an hour ago, skipping upgrade.\n\n"
+else
+    shw_info "Upgrade packages...\n\n"
+    sudo apt upgrade -y
+    # Horodatage écrit seulement si l'upgrade a réussi (set -e)
+    mkdir -p "$(dirname "$upgrade_stamp")"
+    touch "$upgrade_stamp"
+fi
 
 shw_OK " Enjoy!\n"
 exit 0
