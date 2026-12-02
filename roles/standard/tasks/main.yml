@@ -15,6 +15,17 @@
     update_cache: true
     autoremove: true
 
+- name: Deploy fail2ban jail.local from template
+  become: true
+  become_user: root
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart fail2ban
+
 - name: Ensure ~/.vim/colors directory exists
   ansible.builtin.file:
     path: "{{ ansible_facts['env']['HOME'] }}/.vim/colors"
