@@ -3,6 +3,10 @@ name: Lint
 
 "on": [push, pull_request]
 
+# Les jobs ne font que lire le code : token GITHUB_TOKEN en lecture seule
+permissions:
+  contents: read
+
 jobs:
   yamllint:
     name: YAML Lint
