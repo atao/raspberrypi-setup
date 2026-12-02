@@ -3,6 +3,9 @@ set -euo pipefail
 
 AP_CONN="{{ ap_conn_name }}"
 DEBUG="${1:-}"
+# Maximum time (seconds) to wait for the Wi-Fi device after turning the
+# radio back on
+WIFI_TIMEOUT="${CHECKAP_WIFI_TIMEOUT:-15}"
 
 # Ensure nmcli is available
 if ! command -v nmcli >/dev/null 2>&1; then
@@ -10,14 +13,22 @@ if ! command -v nmcli >/dev/null 2>&1; then
     exit 2
 fi
 
-# Detect the first Ethernet interface managed by NetworkManager
+# Note: nmcli output is always read in full (into a variable, or by an awk
+# without early exit) before being searched. With pipefail, a reader that
+# stops early ("grep -q", "awk ... exit") can make nmcli die of SIGPIPE
+# and the whole pipeline fail at random.
+
+# Detect the first Ethernet interface managed by NetworkManager.
+# Unmanaged ones are skipped: Docker's veth interfaces also have the
+# "ethernet" type.
 ETH_IFACE=$(
-    nmcli -t -f DEVICE,TYPE device status \
-    | awk -F: '$2=="ethernet" {print $1; exit}'
+    nmcli -t -f DEVICE,TYPE,STATE device status \
+    | awk -F: '!found && $2=="ethernet" && $3!="unmanaged" {print $1; found=1}'
 )
 
 if [ "$DEBUG" = "debug" ]; then
     echo "DEBUG: Ethernet interface detected: '${ETH_IFACE:-none}'"
+    echo "DEBUG: Wi-Fi radio: $(nmcli radio wifi)"
     nmcli -t -f DEVICE,TYPE,STATE device status
 fi
 
@@ -25,13 +36,36 @@ fi
 eth_connected() {
     [ -n "${ETH_IFACE:-}" ] || return 1
 
-    nmcli -t -f DEVICE,STATE device status \
-        | grep -q "^${ETH_IFACE}:connected"
+    local states
+    states=$(nmcli -t -f DEVICE,STATE device status)
+    grep -q "^${ETH_IFACE}:connected" <<< "$states"
 }
 
 # Check whether the AP connection is active
 ap_active() {
-    nmcli -t -f NAME connection show --active | grep -Fxq "$AP_CONN"
+    local active
+    active=$(nmcli -t -f NAME connection show --active)
+    grep -Fxq "$AP_CONN" <<< "$active"
+}
+
+# Check whether the Wi-Fi radio is on
+wifi_radio_on() {
+    [ "$(nmcli radio wifi)" = "enabled" ]
+}
+
+# Wait until a Wi-Fi device is usable again after the radio is turned on
+# (it stays "unavailable" for a moment)
+wait_wifi_device() {
+    local waited=0
+    until nmcli -t -f DEVICE,TYPE,STATE device status \
+            | awk -F: '$2=="wifi" && $3!="unavailable" {found=1} END {exit !found}'
+    do
+        if [ "$waited" -ge "$WIFI_TIMEOUT" ]; then
+            return 1
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
 }
 
 # Main logic
@@ -44,7 +78,24 @@ if eth_connected; then
         echo "CheckAP: Ethernet connected; AP '$AP_CONN' already disabled."
     fi
 
+    # Wi-Fi is not needed while Ethernet is connected: turn the radio off.
+    # The device stays managed by NetworkManager, so the AP can be started
+    # again when the cable is unplugged.
+    if wifi_radio_on; then
+        nmcli radio wifi off
+        echo "CheckAP: Wi-Fi radio turned off (Ethernet connected)."
+    fi
+
 else
+
+    if ! wifi_radio_on; then
+        nmcli radio wifi on
+        echo "CheckAP: Wi-Fi radio turned on (Ethernet unavailable)."
+        if ! wait_wifi_device; then
+            echo "CheckAP: Wi-Fi device not available after ${WIFI_TIMEOUT}s." >&2
+            exit 1
+        fi
+    fi
 
     if ap_active; then
         echo "CheckAP: Ethernet unavailable; AP '$AP_CONN' already enabled."
