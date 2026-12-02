@@ -56,20 +56,27 @@ cd "$installdir"
 ansible-playbook playbook.yml -i hosts --tags "$1" "${@:2}"
 cd - >/dev/null
 
-# Mise à jour des paquets, sautée si la dernière date de moins d'une heure
-# (relances successives du script). L'horodatage est propre à l'utilisateur.
-upgrade_stamp="${XDG_STATE_HOME:-$HOME/.local/state}/raspberrypi-setup/last-upgrade"
+# Mise à jour des paquets, sautée si le système a été mis à jour il y a
+# moins d'une heure (relances successives du script, dist-upgrade du rôle
+# standard, unattended-upgrades...).
+# L'heure vient du journal d'apt : date (« Start-Date: ») du dernier bloc
+# contenant une ligne « Upgrade: ». apt n'écrit rien quand il n'y a rien à
+# mettre à jour : l'upgrade est alors relancé, sans effet.
+apt_history="${APT_HISTORY_LOG:-/var/log/apt/history.log}"
 upgrade_interval=3600
 
-if [ -f "$upgrade_stamp" ] \
-    && [ $(( $(date +%s) - $(stat -c %Y "$upgrade_stamp") )) -lt "$upgrade_interval" ]; then
-    shw_info "Packages upgraded less than an hour ago, skipping upgrade.\n\n"
+last_upgrade=$(
+    awk '/^Start-Date:/ {date = $2 " " $3} /^Upgrade:/ {last = date}
+         END {print last}' "$apt_history" 2>/dev/null || true
+)
+last_upgrade_epoch=$(date -d "$last_upgrade" +%s 2>/dev/null || echo 0)
+[ -n "$last_upgrade" ] || last_upgrade_epoch=0
+
+if [ $(( $(date +%s) - last_upgrade_epoch )) -lt "$upgrade_interval" ]; then
+    shw_info "Packages upgraded less than an hour ago ($last_upgrade), skipping upgrade.\n\n"
 else
     shw_info "Upgrade packages...\n\n"
     sudo apt upgrade -y
-    # Horodatage écrit seulement si l'upgrade a réussi (set -e)
-    mkdir -p "$(dirname "$upgrade_stamp")"
-    touch "$upgrade_stamp"
 fi
 
 shw_OK " Enjoy!\n"
