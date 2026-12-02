@@ -100,7 +100,7 @@ Check syntax :
 ```
 ansible-playbook playbook.yml -i hosts --syntax-check
 ```
-Run the tests (no root, no Raspberry Pi needed: role variables, playbook structure, template rendering, `install.sh` and `CheckAP.sh` behaviour with a mocked `nmcli`) :
+Run the tests (no root, no Raspberry Pi needed: role variables, playbook structure, template rendering, `install.sh`, and the behaviour of `CheckAP.sh` and of the NetworkManager dispatcher with mocked `nmcli` / `systemctl`; see [tests/README.md](tests/README.md)) :
 ```
 ansible-playbook tests/test.yml
 ```

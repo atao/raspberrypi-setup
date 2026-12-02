@@ -6,6 +6,9 @@
 #   MOCK_AP_ACTIVE  : "yes" si la connexion AP est active (défaut "no")
 #   MOCK_UP_RC      : code retour de « nmcli connection up » (défaut 0)
 #   MOCK_LOG        : fichier où sont journalisés les appels up/down
+# Pour le dispatcher 90-checkap, « device show » connaît eth0 (ethernet),
+# wlan0 (wifi) et p2p-dev-wlan0 (wifi-p2p) ; toute autre interface est
+# inconnue (code 10, comme le vrai nmcli).
 set -u
 
 args="$*"
@@ -29,6 +32,17 @@ case "$args" in
   "-t -f NAME connection show --active")
     echo "lo"
     [ "${MOCK_AP_ACTIVE:-no}" = "yes" ] && echo "RaspberryAP"
+    ;;
+  "-t -g GENERAL.TYPE device show "*)
+    case "${args#-t -g GENERAL.TYPE device show }" in
+      eth0) echo "ethernet" ;;
+      wlan0) echo "wifi" ;;
+      p2p-dev-wlan0) echo "wifi-p2p" ;;
+      *)
+        echo "Error: Device '${args##* }' not found." >&2
+        exit 10
+        ;;
+    esac
     ;;
   "connection up "* | "connection down "*)
     echo "$args" >> "${MOCK_LOG:-/dev/null}"

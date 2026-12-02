@@ -2,6 +2,7 @@
 # Tests locaux du playbook : ne modifient pas le système (tout est écrit
 # dans un répertoire temporaire), ne demandent ni root ni Raspberry Pi.
 #   ansible-playbook tests/test.yml
+# Détail des tests et ajout de cas : voir tests/README.md
 
 - name: "Tests : structure du playbook et variables"
   hosts: localhost
@@ -79,6 +80,124 @@
       loop_control:
         label: "{{ item.role }}"
 
+- name: "Tests : tâches du rôle ap"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    test_root: "{{ playbook_dir }}/.."
+    test_ap_tasks: >-
+      {{ (lookup('ansible.builtin.file',
+                 test_root ~ '/roles/ap/tasks/main.yml')
+          | from_yaml)[0].block }}
+    # Paramètres de chaque appel de module, sous forme {key: module,
+    # value: paramètres} (selectattr ne gère pas les points de
+    # « ansible.builtin.copy »)
+    test_ap_modules: >-
+      {{ test_ap_tasks | map('dict2items') | flatten
+         | selectattr('key', 'match', 'ansible[.]builtin[.]') | list }}
+    test_copies: >-
+      {{ test_ap_modules | selectattr('key', 'equalto', 'ansible.builtin.copy')
+         | map(attribute='value') | list }}
+    test_unit: >-
+      {{ (test_copies
+          | selectattr('dest', 'equalto', '/etc/systemd/system/checkap.service')
+          | first).content }}
+    test_script_dest: >-
+      {{ (test_ap_modules
+          | selectattr('key', 'equalto', 'ansible.builtin.template')
+          | map(attribute='value')
+          | selectattr('src', 'equalto', 'CheckAP.sh.j2') | first).dest }}
+    test_dispatcher_copy: >-
+      {{ test_copies | selectattr('src', 'defined')
+         | selectattr('src', 'equalto', '90-checkap') | first }}
+    test_systemd_unit_name: >-
+      {{ (test_ap_modules
+          | selectattr('key', 'equalto', 'ansible.builtin.systemd')
+          | first).value.name }}
+    test_iface_expr: >-
+      {{ (test_ap_modules
+          | selectattr('key', 'equalto', 'ansible.builtin.set_fact')
+          | map(attribute='value')
+          | selectattr('ap_wifi_iface', 'defined') | first).ap_wifi_iface }}
+    # Sorties de « nmcli -t -f DEVICE,TYPE device status » et interface
+    # Wi-Fi attendue
+    test_iface_cases:
+      - lines: ["eth0:ethernet", "wlan0:wifi", "lo:loopback"]
+        expected: wlan0
+      - lines: ["eth0:ethernet", "p2p-dev-wlan0:wifi-p2p", "wlan0:wifi"]
+        expected: wlan0
+      - lines: ["wlan1:wifi", "wlan0:wifi"]
+        expected: wlan1
+      - lines: ["eth0:ethernet", "lo:loopback"]
+        expected: ""
+      - lines: []
+        expected: ""
+  tasks:
+    - name: Check the checkap.service unit
+      ansible.builtin.assert:
+        that:
+          - "'Type=oneshot' in test_unit"
+          - "'RemainAfterExit=yes' in test_unit"
+          - "'WantedBy=multi-user.target' in test_unit"
+          - "'After=NetworkManager.service' in test_unit"
+          # « - » : un échec de nm-online n'empêche pas de lancer CheckAP
+          # « -s » : attendre le démarrage de NM, pas la connectivité
+          - test_unit is search('(?m)^ExecStartPre=-/usr/bin/nm-online -s ')
+          # le service lance bien le script déployé par le template
+          - ('ExecStart=' ~ test_script_dest ~ ' debug') in test_unit
+        fail_msg: "checkap.service incorrect"
+
+    - name: Check the NetworkManager dispatcher deployment
+      vars:
+        test_copy: "{{ test_dispatcher_copy }}"
+      ansible.builtin.assert:
+        that:
+          # NetworkManager n'exécute que les scripts root et exécutables
+          - test_copy.dest == '/etc/NetworkManager/dispatcher.d/90-checkap'
+          - test_copy.owner == 'root'
+          - test_copy.mode == '0755'
+          - test_systemd_unit_name == 'checkap.service'
+          - "'restart checkap.service' in lookup('ansible.builtin.file',
+              test_root ~ '/roles/ap/files/90-checkap')"
+        fail_msg: "Déploiement du dispatcher 90-checkap incorrect"
+
+    - name: Create temporary directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .pi-tests
+      register: test_iface_tmp
+
+    # Le contenu d'un lookup n'est pas réinterprété : le fichier contient
+    # l'expression Jinja du rôle telle quelle
+    - name: Extract the Wi-Fi interface expression from the role
+      ansible.builtin.copy:
+        content: "{{ test_iface_expr }}"
+        dest: "{{ test_iface_tmp.path }}/ap_wifi_iface.j2"
+        mode: '0644'
+
+    - name: Check Wi-Fi interface detection
+      vars:
+        test_found: >-
+          {{ lookup('ansible.builtin.template',
+                    test_iface_tmp.path ~ '/ap_wifi_iface.j2',
+                    template_vars={'ap_nmcli_devices':
+                                   {'stdout_lines': item.lines}})
+             | trim }}
+      ansible.builtin.assert:
+        that: test_found == item.expected
+        fail_msg: "{{ item.lines }} : '{{ test_found }}' au lieu de
+          '{{ item.expected }}'"
+        quiet: true
+      loop: "{{ test_iface_cases }}"
+      loop_control:
+        label: "{{ item.lines | join(' ') }}"
+
+    - name: Remove temporary directory
+      ansible.builtin.file:
+        path: "{{ test_iface_tmp.path }}"
+        state: absent
+
 - name: "Tests : rendu des templates"
   hosts: localhost
   connection: local
@@ -129,6 +248,11 @@
     - name: Check that the rendered shell script is valid bash
       ansible.builtin.command:
         argv: [bash, -n, "{{ test_tmp.path }}/CheckAP.sh"]
+      changed_when: false
+
+    - name: Check that the dispatcher script is valid POSIX sh
+      ansible.builtin.command:
+        argv: [sh, -n, "{{ test_root }}/roles/ap/files/90-checkap"]
       changed_when: false
 
     - name: Check that install.sh is valid bash
@@ -216,11 +340,12 @@
             state: directory
             mode: '0755'
 
-        - name: Copy nmcli mock
+        - name: Copy nmcli and systemctl mocks
           ansible.builtin.copy:
-            src: "{{ playbook_dir }}/files/nmcli"
-            dest: "{{ test_mock_dir }}/nmcli"
+            src: "{{ playbook_dir }}/files/{{ item }}"
+            dest: "{{ test_mock_dir }}/{{ item }}"
             mode: '0755'
+          loop: [nmcli, systemctl]
 
     - name: Run CheckAP.sh scenarios
       ansible.builtin.command:
@@ -286,6 +411,84 @@
         test_debug.rc != 0
         or "Ethernet interface detected: 'eth0'" not in test_debug.stdout
 
+- name: "Tests : dispatcher NetworkManager 90-checkap"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    test_root: "{{ playbook_dir }}/.."
+    test_mock_dir: "{{ test_tmp_path }}/mockbin"
+    test_restart: "systemctl --no-block restart checkap.service"
+    # NetworkManager appelle le script avec : interface action
+    test_dispatch_cases:
+      - {iface: eth0, action: up, calls: "{{ test_restart }}"}
+      - {iface: eth0, action: down, calls: "{{ test_restart }}"}
+      # le Wi-Fi est ignoré : CheckAP (dés)active lui-même le point d'accès,
+      # le relancer provoquerait une boucle
+      - {iface: wlan0, action: up, calls: ""}
+      - {iface: wlan0, action: down, calls: ""}
+      - {iface: p2p-dev-wlan0, action: up, calls: ""}
+      # autres actions ignorées
+      - {iface: eth0, action: pre-up, calls: ""}
+      - {iface: eth0, action: dhcp4-change, calls: ""}
+      - {iface: eth0, action: connectivity-change, calls: ""}
+      - {iface: "", action: hostname, calls: ""}
+      # interface inconnue de NetworkManager
+      - {iface: ghost0, action: up, calls: ""}
+  tasks:
+    # sh = dash sur Debian/Ubuntu : vérifie aussi la compatibilité POSIX
+    - name: Run the dispatcher script
+      ansible.builtin.command:
+        argv:
+          - sh
+          - "{{ test_root }}/roles/ap/files/90-checkap"
+          - "{{ item.iface }}"
+          - "{{ item.action }}"
+      environment:
+        PATH: "{{ test_mock_dir }}:/usr/bin:/bin"
+        MOCK_LOG: "{{ test_tmp_path }}/dispatch-{{ idx }}.log"
+      loop: "{{ test_dispatch_cases }}"
+      loop_control:
+        index_var: idx
+        label: "{{ item.iface }} {{ item.action }}"
+      register: test_dispatch_runs
+      changed_when: false
+      failed_when: false
+
+    - name: Read systemctl calls
+      ansible.builtin.command:
+        argv: [cat, "{{ test_tmp_path }}/dispatch-{{ idx }}.log"]
+      loop: "{{ test_dispatch_cases }}"
+      loop_control:
+        index_var: idx
+        label: "{{ item.iface }} {{ item.action }}"
+      register: test_dispatch_calls
+      changed_when: false
+      failed_when: false
+
+    - name: Check dispatcher results
+      ansible.builtin.assert:
+        that:
+          # un dispatcher ne doit jamais échouer
+          - item.0.rc == 0
+          - item.1.stdout == item.1.item.calls
+          - "'appel inattendu' not in item.0.stderr"
+        fail_msg: >-
+          {{ item.1.item.iface }} {{ item.1.item.action }} :
+          rc={{ item.0.rc }} stderr={{ item.0.stderr }}
+          appels={{ item.1.stdout }}
+        quiet: true
+      loop: >-
+        {{ test_dispatch_runs.results
+           | zip(test_dispatch_calls.results) | list }}
+      loop_control:
+        label: "{{ item.1.item.iface }} {{ item.1.item.action }}"
+
+- name: "Tests : nettoyage"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
     - name: Remove temporary directory
       ansible.builtin.file:
         path: "{{ test_tmp_path }}"
