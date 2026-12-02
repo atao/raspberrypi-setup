@@ -16,7 +16,7 @@
         state: present
 
     - name: Blacklist the native Linux DVB TV driver
-      ansible.builtin.kernel_blacklist:
+      community.general.kernel_blacklist:
         name: dvb_usb_rtl28xxu
         state: present
 
@@ -37,7 +37,7 @@
     - name: Check if udev rules source exists before copying
       ansible.builtin.stat:
         path: "/tmp/rtl-sdr-blog/rtl-sdr.rules"
-      register: udev_source_stat
+      register: sdr_udev_source_stat
 
     - name: Copy Osmocom udev rules to system directory
       ansible.builtin.copy:
@@ -45,17 +45,17 @@
         dest: "/etc/udev/rules.d/rtl-sdr.rules"
         remote_src: true
         mode: '0644'
-      when: udev_source_stat.stat.exists
+      when: sdr_udev_source_stat.stat.exists
 
     - name: Force udev daemon to reload rules
       ansible.builtin.command: udevadm control --reload-rules
       changed_when: false
-      when: udev_source_stat.stat.exists
+      when: sdr_udev_source_stat.stat.exists
 
     - name: Trigger udev modifications for connected devices
       ansible.builtin.command: udevadm trigger
       changed_when: false
-      when: udev_source_stat.stat.exists
+      when: sdr_udev_source_stat.stat.exists
 
     - name: Clean up temporary build source files
       ansible.builtin.file:

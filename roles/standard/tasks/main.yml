@@ -5,13 +5,13 @@
   ansible.builtin.apt:
     update_cache: true
     upgrade: 'dist'
-    cache_valid_time: 84600
+    cache_valid_time: 86400
 
 - name: Packages installation
   become: true
   become_user: root
   ansible.builtin.apt:
-    name: "{{ apt_packages }}"
+    name: "{{ standard_apt_packages }}"
     update_cache: true
     autoremove: true
 
@@ -36,7 +36,7 @@
 
 - name: Download Solarized colorscheme
   ansible.builtin.get_url:
-    url: "{{ colorscheme_solarized_url }}"
+    url: "{{ standard_colorscheme_solarized_url }}"
     dest: "{{ ansible_facts['env']['HOME'] }}/.vim/colors/solarized.vim"
     owner: "{{ ansible_facts['env']['LOGNAME'] }}"
     group: "{{ ansible_facts['env']['LOGNAME'] }}"
@@ -54,12 +54,13 @@
   ansible.builtin.blockinfile:
     path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
     block: |
-      {% for alias in bashrc_aliases %}
+      {% for alias in standard_bashrc_aliases %}
       {{ alias }}
       {% endfor %}
     marker: "# {mark} ANSIBLE MANAGED BLOCK - aliases"
     insertafter: EOF
     create: true
+    mode: "0644"
 
 - name: Ensure other custom lines exist in .bashrc
   ansible.builtin.lineinfile:

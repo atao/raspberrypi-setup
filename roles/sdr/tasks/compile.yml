@@ -1,5 +1,5 @@
 ---
-- name: "Clone {{ compilation_item.item.name }} repository"
+- name: "Clone repository of {{ compilation_item.item.name }}"
   ansible.builtin.git:
     repo: "{{ compilation_item.item.repo }}"
     dest: "{{ compilation_item.item.dest }}"
@@ -10,12 +10,14 @@
   ansible.builtin.file:
     path: "{{ compilation_item.item.dest }}/build"
     state: directory
+    mode: '0755'
   when: compilation_item.item.build_method | default('cmake') != 'make'
 
-- name: "Configure {{ compilation_item.item.name }} with CMake"
+- name: "Configure with CMake {{ compilation_item.item.name }}"
   ansible.builtin.command:
     cmd: "cmake ../ {{ compilation_item.item.cmake_opts }}"
     chdir: "{{ compilation_item.item.dest }}/build"
+  changed_when: true
   when: compilation_item.item.build_method | default('cmake') != 'make'
 
 - name: "Compile and install {{ compilation_item.item.name }}"
@@ -41,6 +43,7 @@
     - make install
   loop_control:
     loop_var: compilation_cmd
+  changed_when: true
 
 - name: Reload dynamic linker run-time bindings
   ansible.builtin.command:

@@ -1,4 +1,4 @@
 ---
-apt_packages:
+web_apt_packages:
   - nginx
   - snapd

@@ -17,18 +17,14 @@ Stop the container
 sudo docker stop <ID>
 ```
 
-Change the [main.yml](container/tasks/main.yml) file as follows:
-
-```YAML
-auto_remove: false
-"JDOWNLOADER_HEADLESS": "1"
-```
-
-Run the playbook again with the jd2 tag, to create the container once more.
+Run the playbook again with the jd2 tag and the headless variables (see [defaults](defaults/main.yml)), to create the container once more:
 
 ```bash
-ansible-playbook playbook.yml -i hosts --tags jd2
+ansible-playbook playbook.yml -i hosts --tags jd2 -K \
+  -e containers_jd2_auto_remove=false -e containers_jd2_headless=1
 ```
+
+You can also change these values directly in [defaults/main.yml](defaults/main.yml).
 
 Now you can start and stop it, but your My-JDownloader account will always be present at each launch.
 

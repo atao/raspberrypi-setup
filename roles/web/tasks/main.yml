@@ -3,14 +3,14 @@
   become: true
   become_user: root
   ansible.builtin.apt:
-    name: "{{ apt_packages }}"
+    name: "{{ web_apt_packages }}"
     update_cache: true
     autoremove: true
 
 - name: Check if certbot already installed
   ansible.builtin.stat:
     path: "/snap/bin/certbot"
-  register: certbot
+  register: web_certbot
 
 - name: Install certbot
   become: true
@@ -18,7 +18,7 @@
   community.general.snap:
     name: certbot
     classic: true
-  when: not certbot.stat.exists
+  when: not web_certbot.stat.exists
 
 - name: Link certbot
   become: true
@@ -28,4 +28,4 @@
     dest: /usr/bin/certbot
     state: link
     force: true
-  when: not certbot.stat.exists
+  when: not web_certbot.stat.exists
