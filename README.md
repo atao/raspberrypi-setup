@@ -63,7 +63,7 @@ ansible-playbook playbook.yml -i hosts --list-tasks
 
 ## Access point (ap)
 
-The **ap** role creates a Wi-Fi hotspot (SSID `raspberry`, Pi reachable at `10.0.0.1`) that is enabled automatically when no Ethernet cable is plugged in.
+The **ap** role creates a Wi-Fi hotspot (SSID `raspberry`, Pi reachable at `10.0.0.1`) that is enabled automatically when no Ethernet cable is plugged in. The check runs at boot and again each time an Ethernet cable is plugged in or unplugged (NetworkManager dispatcher script). Logs : `journalctl -u checkap`.
 
 > ⚠ **The default passphrase `raspberry` is public: change it before using the hotspot.** The playbook prints a warning as long as it is unchanged.
 > Note that fail2ban never bans private addresses (`10.0.0.0/8`, see [standard vars](roles/standard/vars/main.yml)), which includes the hotspot clients: a weak passphrase gives SSH brute-force access without any ban.
@@ -99,6 +99,10 @@ ansible-lint
 Check syntax :
 ```
 ansible-playbook playbook.yml -i hosts --syntax-check
+```
+Run the tests (no root, no Raspberry Pi needed: role variables, playbook structure, template rendering, `install.sh` and `CheckAP.sh` behaviour with a mocked `nmcli`) :
+```
+ansible-playbook tests/test.yml
 ```
 
 --
