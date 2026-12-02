@@ -5,13 +5,38 @@
 #   MOCK_ETH_STATE  : état de eth0 (défaut "connected")
 #   MOCK_AP_ACTIVE  : "yes" si la connexion AP est active (défaut "no")
 #   MOCK_UP_RC      : code retour de « nmcli connection up » (défaut 0)
-#   MOCK_LOG        : fichier où sont journalisés les appels up/down
+#   MOCK_RADIO      : état initial de la radio Wi-Fi, "enabled" (défaut)
+#                     ou "disabled"
+#   MOCK_WIFI_STUCK : "yes" si wlan0 reste « unavailable » même radio allumée
+#   MOCK_VETH       : "yes" pour lister d'abord une interface Docker
+#                     (vethXXX, type ethernet, unmanaged)
+#   MOCK_LOG        : fichier où sont journalisés les appels qui modifient
+#                     l'état (connection up/down, radio wifi on/off)
+# L'état de la radio est conservé d'un appel à l'autre dans MOCK_LOG.radio.
 # Pour le dispatcher 90-checkap, « device show » connaît eth0 (ethernet),
 # wlan0 (wifi) et p2p-dev-wlan0 (wifi-p2p) ; toute autre interface est
 # inconnue (code 10, comme le vrai nmcli).
 set -u
 
 args="$*"
+radio_file="${MOCK_LOG:+$MOCK_LOG.radio}"
+
+radio_state() {
+  if [ -n "$radio_file" ] && [ -f "$radio_file" ]; then
+    cat "$radio_file"
+  else
+    echo "${MOCK_RADIO:-enabled}"
+  fi
+}
+
+wlan_state() {
+  if [ "$(radio_state)" = "disabled" ] || [ "${MOCK_WIFI_STUCK:-no}" = "yes" ]
+  then
+    echo "unavailable"
+  else
+    echo "disconnected"
+  fi
+}
 
 case "$args" in
   "-t -f DEVICE,TYPE device status")
@@ -22,12 +47,14 @@ case "$args" in
   "-t -f DEVICE,STATE device status")
     [ "${MOCK_ETH:-present}" = "present" ] \
       && echo "eth0:${MOCK_ETH_STATE:-connected}"
-    echo "wlan0:disconnected"
+    echo "wlan0:$(wlan_state)"
     ;;
   "-t -f DEVICE,TYPE,STATE device status")
+    # interface Docker non gérée, de type ethernet, listée en premier
+    [ "${MOCK_VETH:-no}" = "yes" ] && echo "vethb8107ef:ethernet:unmanaged"
     [ "${MOCK_ETH:-present}" = "present" ] \
       && echo "eth0:ethernet:${MOCK_ETH_STATE:-connected}"
-    echo "wlan0:wifi:disconnected"
+    echo "wlan0:wifi:$(wlan_state)"
     ;;
   "-t -f NAME connection show --active")
     echo "lo"
@@ -43,6 +70,16 @@ case "$args" in
         exit 10
         ;;
     esac
+    ;;
+  "radio wifi")
+    radio_state
+    ;;
+  "radio wifi on" | "radio wifi off")
+    echo "$args" >> "${MOCK_LOG:-/dev/null}"
+    if [ -n "$radio_file" ]; then
+      [ "$args" = "radio wifi on" ] && echo enabled > "$radio_file"
+      [ "$args" = "radio wifi off" ] && echo disabled > "$radio_file"
+    fi
     ;;
   "connection up "* | "connection down "*)
     echo "$args" >> "${MOCK_LOG:-/dev/null}"

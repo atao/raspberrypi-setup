@@ -65,6 +65,11 @@ ansible-playbook playbook.yml -i hosts --list-tasks
 
 The **ap** role creates a Wi-Fi hotspot (SSID `raspberry`, Pi reachable at `10.0.0.1`) that is enabled automatically when no Ethernet cable is plugged in. The check runs at boot and again each time an Ethernet cable is plugged in or unplugged (NetworkManager dispatcher script). Logs : `journalctl -u checkap`.
 
+- **Cable plugged in** : the hotspot is stopped and the **Wi-Fi radio is turned off** (`nmcli radio wifi off`). The Pi is then only reachable through Ethernet: it no longer connects to any other Wi-Fi network as a client either.
+- **Cable unplugged** : the Wi-Fi radio is turned back on, then the hotspot is started.
+
+Docker's virtual interfaces (`veth…`, unmanaged by NetworkManager) are ignored when looking for the Ethernet interface.
+
 > ⚠ **The default passphrase `raspberry` is public: change it before using the hotspot.** The playbook prints a warning as long as it is unchanged.
 > Note that fail2ban never bans private addresses (`10.0.0.0/8`, see [standard vars](roles/standard/vars/main.yml)), which includes the hotspot clients: a weak passphrase gives SSH brute-force access without any ban.
 
