@@ -1,5 +1,5 @@
 ---
-# JDownloader 2 : passer à false / "1" une fois le compte My-JDownloader
-# configuré (voir README du rôle).
+# JDownloader 2: set to false / "1" once the My-JDownloader account is
+# configured (see the role's README).
 containers_jd2_auto_remove: true
 containers_jd2_headless: "0"

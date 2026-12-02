@@ -6,7 +6,7 @@ rfid_apt_packages:
   - mfcuk
   - xxd
 
-# Versions épinglées des fichiers téléchargés
+# Pinned versions of the downloaded files
 rfid_mct_version: "v4.3.1"
 rfid_mct2dmp_commit: "5c0c9219749189b7c5ff1d93bc6ef0bcd91fa77e"
 rfid_classicconverter_commit: "ccdcf5bc049ae06c730b6513adc79c1442b680d6"

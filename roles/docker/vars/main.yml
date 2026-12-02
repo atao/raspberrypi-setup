@@ -12,8 +12,8 @@ docker_old_packages:
   - containerd
   - runc
 
-# Script officiel get.docker.com, épinglé sur un commit de
+# Official get.docker.com script, pinned to a commit of
 # https://github.com/docker/docker-install
-# (il gère aussi Raspberry Pi OS 32 bits)
+# (it also supports 32-bit Raspberry Pi OS)
 docker_install_script_url: "{{ 'https://raw.githubusercontent.com/docker/' \
   'docker-install/8ad27bd3ac871feabe62f1d926c4067800c1732f/install.sh' }}"

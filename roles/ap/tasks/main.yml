@@ -7,9 +7,9 @@
     - name: Warn if the default AP passphrase is still used
       ansible.builtin.debug:
         msg: >-
-          ATTENTION : le point d'accès '{{ ap_ssid }}' utilise le mot de passe
-          par défaut '{{ ap_psk }}', connu de tous. Changez ap_psk dans
-          roles/ap/vars/main.yml ou passez -e ap_psk='...' (voir README).
+          WARNING: the '{{ ap_ssid }}' access point uses the default
+          passphrase '{{ ap_psk }}', known to everyone. Change ap_psk in
+          roles/ap/vars/main.yml or pass -e ap_psk='...' (see README).
       when: ap_psk == 'raspberry'
 
     - name: Install NetworkManager (Debian family)

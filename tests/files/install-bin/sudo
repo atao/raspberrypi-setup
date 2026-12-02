@@ -1,5 +1,5 @@
 #!/bin/sh
-# Faux sudo pour tester install.sh : journalise la commande dans MOCK_LOG
-# sans l'exécuter.
+# Fake sudo to test install.sh: logs the command to MOCK_LOG without
+# running it.
 echo "sudo $*" >> "${MOCK_LOG:-/dev/null}"
 exit 0

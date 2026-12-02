@@ -1,10 +1,10 @@
 ---
-# Tests locaux du playbook : ne modifient pas le système (tout est écrit
-# dans un répertoire temporaire), ne demandent ni root ni Raspberry Pi.
+# Local tests of the playbook: they don't change the system (everything is
+# written to a temporary directory) and need neither root nor a Raspberry Pi.
 #   ansible-playbook tests/test.yml
-# Détail des tests et ajout de cas : voir tests/README.md
+# What is tested and how to add cases: see tests/README.md
 
-- name: "Tests : structure du playbook et variables"
+- name: "Tests: playbook structure and variables"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -28,7 +28,7 @@
           - ap_ssid | length <= 32
           - ap_wireless_band in ['a', 'bg']
           - ap_ipv4_address is match('^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$')
-        fail_msg: "Variables du rôle ap invalides"
+        fail_msg: "Invalid ap role variables"
 
     - name: Load standard role variables
       ansible.builtin.include_vars:
@@ -44,7 +44,7 @@
           - standard_fail2ban_sshd_maxretry | int > 0
           - "'127.0.0.1/8' in standard_fail2ban_ignoreip"
           - standard_colorscheme_solarized_url is match('^https://')
-        fail_msg: "Variables du rôle standard invalides"
+        fail_msg: "Invalid standard role variables"
 
     - name: Check that every role of the playbook has tasks
       ansible.builtin.stat:
@@ -55,7 +55,7 @@
     - name: Assert role tasks exist
       ansible.builtin.assert:
         that: item.stat.exists
-        fail_msg: "roles/{{ item.item }}/tasks/main.yml introuvable"
+        fail_msg: "roles/{{ item.item }}/tasks/main.yml not found"
         quiet: true
       loop: "{{ test_role_tasks.results }}"
       loop_control:
@@ -64,23 +64,23 @@
     - name: Check role order and tags
       ansible.builtin.assert:
         that:
-          # containers a besoin de Docker
+          # containers needs Docker
           - test_roles.index('docker') < test_roles.index('containers')
-          # display ne doit tourner qu'avec --tags display
+          # display must only run with --tags display
           - "'never' in (test_playbook[0].roles
               | selectattr('role', 'equalto', 'display') | first).tags"
-        fail_msg: "Ordre ou tags des rôles incorrects"
+        fail_msg: "Wrong role order or tags"
 
     - name: Check that each role is tagged with its own name
       ansible.builtin.assert:
         that: item.role in item.tags
-        fail_msg: "Le rôle {{ item.role }} n'a pas de tag à son nom"
+        fail_msg: "Role {{ item.role }} has no tag with its own name"
         quiet: true
       loop: "{{ test_playbook[0].roles }}"
       loop_control:
         label: "{{ item.role }}"
 
-- name: "Tests : tâches du rôle ap"
+- name: "Tests: ap role tasks"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -90,9 +90,8 @@
       {{ (lookup('ansible.builtin.file',
                  test_root ~ '/roles/ap/tasks/main.yml')
           | from_yaml)[0].block }}
-    # Paramètres de chaque appel de module, sous forme {key: module,
-    # value: paramètres} (selectattr ne gère pas les points de
-    # « ansible.builtin.copy »)
+    # Parameters of each module call, as {key: module, value: parameters}
+    # (selectattr can't handle the dots of "ansible.builtin.copy")
     test_ap_modules: >-
       {{ test_ap_tasks | map('dict2items') | flatten
          | selectattr('key', 'match', 'ansible[.]builtin[.]') | list }}
@@ -120,8 +119,8 @@
           | selectattr('key', 'equalto', 'ansible.builtin.set_fact')
           | map(attribute='value')
           | selectattr('ap_wifi_iface', 'defined') | first).ap_wifi_iface }}
-    # Sorties de « nmcli -t -f DEVICE,TYPE device status » et interface
-    # Wi-Fi attendue
+    # Outputs of "nmcli -t -f DEVICE,TYPE device status" and expected
+    # Wi-Fi interface
     test_iface_cases:
       - lines: ["eth0:ethernet", "wlan0:wifi", "lo:loopback"]
         expected: wlan0
@@ -141,26 +140,26 @@
           - "'RemainAfterExit=yes' in test_unit"
           - "'WantedBy=multi-user.target' in test_unit"
           - "'After=NetworkManager.service' in test_unit"
-          # « - » : un échec de nm-online n'empêche pas de lancer CheckAP
-          # « -s » : attendre le démarrage de NM, pas la connectivité
+          # "-": a failing nm-online doesn't prevent CheckAP from running
+          # "-s": wait for NM startup, not for connectivity
           - test_unit is search('(?m)^ExecStartPre=-/usr/bin/nm-online -s ')
-          # le service lance bien le script déployé par le template
+          # the service runs the script deployed by the template
           - ('ExecStart=' ~ test_script_dest ~ ' debug') in test_unit
-        fail_msg: "checkap.service incorrect"
+        fail_msg: "Wrong checkap.service"
 
     - name: Check the NetworkManager dispatcher deployment
       vars:
         test_copy: "{{ test_dispatcher_copy }}"
       ansible.builtin.assert:
         that:
-          # NetworkManager n'exécute que les scripts root et exécutables
+          # NetworkManager only runs root-owned executable scripts
           - test_copy.dest == '/etc/NetworkManager/dispatcher.d/90-checkap'
           - test_copy.owner == 'root'
           - test_copy.mode == '0755'
           - test_systemd_unit_name == 'checkap.service'
           - "'restart checkap.service' in lookup('ansible.builtin.file',
               test_root ~ '/roles/ap/files/90-checkap')"
-        fail_msg: "Déploiement du dispatcher 90-checkap incorrect"
+        fail_msg: "Wrong 90-checkap dispatcher deployment"
 
     - name: Create temporary directory
       ansible.builtin.tempfile:
@@ -168,8 +167,8 @@
         suffix: .pi-tests
       register: test_iface_tmp
 
-    # Le contenu d'un lookup n'est pas réinterprété : le fichier contient
-    # l'expression Jinja du rôle telle quelle
+    # A lookup's content is not templated again: the file holds the
+    # role's Jinja expression as is
     - name: Extract the Wi-Fi interface expression from the role
       ansible.builtin.copy:
         content: "{{ test_iface_expr }}"
@@ -186,7 +185,7 @@
              | trim }}
       ansible.builtin.assert:
         that: test_found == item.expected
-        fail_msg: "{{ item.lines }} : '{{ test_found }}' au lieu de
+        fail_msg: "{{ item.lines }}: '{{ test_found }}' instead of
           '{{ item.expected }}'"
         quiet: true
       loop: "{{ test_iface_cases }}"
@@ -198,7 +197,7 @@
         path: "{{ test_iface_tmp.path }}"
         state: absent
 
-- name: "Tests : rendu des templates"
+- name: "Tests: template rendering"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -241,9 +240,9 @@
           - "('maxretry = ' ~ standard_fail2ban_sshd_maxretry) in jail"
           - "('bantime = ' ~ standard_fail2ban_sshd_bantime) in jail"
           - "'_SYSTEMD_UNIT=ssh.service' in jail"
-          # aucune variable Jinja non rendue
+          # no unrendered Jinja variable
           - jail is not search('[{][{]')
-        fail_msg: "jail.local mal rendu"
+        fail_msg: "jail.local badly rendered"
 
     - name: Check that the rendered shell script is valid bash
       ansible.builtin.command:
@@ -286,7 +285,7 @@
       ansible.builtin.set_fact:
         test_tmp_path: "{{ test_tmp.path }}"
 
-- name: "Tests : comportement de CheckAP.sh (nmcli simulé)"
+- name: "Tests: CheckAP.sh behaviour (simulated nmcli)"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -295,7 +294,7 @@
     test_mock_dir: "{{ test_tmp_path }}/mockbin"
     test_script: "{{ test_tmp_path }}/CheckAP.sh"
     test_scenarios:
-      # Câble branché : AP coupé et radio Wi-Fi éteinte
+      # Cable plugged in: AP stopped and Wi-Fi radio turned off
       - name: eth-up-ap-active
         env: {MOCK_ETH_STATE: connected, MOCK_AP_ACTIVE: "yes"}
         rc: 0
@@ -306,8 +305,8 @@
         rc: 0
         stdout: "Wi-Fi radio turned off"
         calls: "radio wifi off"
-      # une veth Docker (ethernet, unmanaged) listée avant eth0 ne doit pas
-      # être prise pour le câble
+      # a Docker veth (ethernet, unmanaged) listed before eth0 must not be
+      # mistaken for the cable
       - name: eth-up-docker-veth-first
         env: {MOCK_ETH_STATE: connected, MOCK_VETH: "yes"}
         rc: 0
@@ -318,7 +317,7 @@
         rc: 0
         stdout: "already disabled"
         calls: ""
-      # Câble débranché : radio rallumée si besoin, puis AP activé
+      # Cable unplugged: radio turned back on if needed, then AP enabled
       - name: eth-down-ap-active
         env: {MOCK_ETH_STATE: unavailable, MOCK_AP_ACTIVE: "yes"}
         rc: 0
@@ -406,11 +405,11 @@
           - item.1.item.stdout in item.0.stdout
           - (item.1.item.stderr | default('')) in item.0.stderr
           - item.1.stdout == item.1.item.calls
-          - "'appel inattendu' not in item.0.stderr"
+          - "'unexpected call' not in item.0.stderr"
         fail_msg: >-
           {{ item.1.item.name }} : rc={{ item.0.rc }}
           stdout={{ item.0.stdout }} stderr={{ item.0.stderr }}
-          appels={{ item.1.stdout }}
+          calls={{ item.1.stdout }}
         quiet: true
       loop: "{{ test_runs.results | zip(test_calls.results) | list }}"
       loop_control:
@@ -441,7 +440,7 @@
         or "Ethernet interface detected: 'eth0'" not in test_debug.stdout
         or "Wi-Fi radio: enabled" not in test_debug.stdout
 
-- name: "Tests : dispatcher NetworkManager 90-checkap"
+- name: "Tests: 90-checkap NetworkManager dispatcher"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -449,24 +448,24 @@
     test_root: "{{ playbook_dir }}/.."
     test_mock_dir: "{{ test_tmp_path }}/mockbin"
     test_restart: "systemctl --no-block restart checkap.service"
-    # NetworkManager appelle le script avec : interface action
+    # NetworkManager calls the script with: interface action
     test_dispatch_cases:
       - {iface: eth0, action: up, calls: "{{ test_restart }}"}
       - {iface: eth0, action: down, calls: "{{ test_restart }}"}
-      # le Wi-Fi est ignoré : CheckAP (dés)active lui-même le point d'accès,
-      # le relancer provoquerait une boucle
+      # Wi-Fi is ignored: CheckAP itself enables/disables the access point,
+      # running it again would loop
       - {iface: wlan0, action: up, calls: ""}
       - {iface: wlan0, action: down, calls: ""}
       - {iface: p2p-dev-wlan0, action: up, calls: ""}
-      # autres actions ignorées
+      # other actions ignored
       - {iface: eth0, action: pre-up, calls: ""}
       - {iface: eth0, action: dhcp4-change, calls: ""}
       - {iface: eth0, action: connectivity-change, calls: ""}
       - {iface: "", action: hostname, calls: ""}
-      # interface inconnue de NetworkManager
+      # interface unknown to NetworkManager
       - {iface: ghost0, action: up, calls: ""}
   tasks:
-    # sh = dash sur Debian/Ubuntu : vérifie aussi la compatibilité POSIX
+    # sh = dash on Debian/Ubuntu: also checks POSIX compatibility
     - name: Run the dispatcher script
       ansible.builtin.command:
         argv:
@@ -499,14 +498,14 @@
     - name: Check dispatcher results
       ansible.builtin.assert:
         that:
-          # un dispatcher ne doit jamais échouer
+          # a dispatcher must never fail
           - item.0.rc == 0
           - item.1.stdout == item.1.item.calls
-          - "'appel inattendu' not in item.0.stderr"
+          - "'unexpected call' not in item.0.stderr"
         fail_msg: >-
           {{ item.1.item.iface }} {{ item.1.item.action }} :
           rc={{ item.0.rc }} stderr={{ item.0.stderr }}
-          appels={{ item.1.stdout }}
+          calls={{ item.1.stdout }}
         quiet: true
       loop: >-
         {{ test_dispatch_runs.results
@@ -514,7 +513,7 @@
       loop_control:
         label: "{{ item.1.item.iface }} {{ item.1.item.action }}"
 
-- name: "Tests : install.sh (sudo, git et ansible-playbook simulés)"
+- name: "Tests: install.sh (simulated sudo, git and ansible-playbook)"
   hosts: localhost
   connection: local
   gather_facts: false
@@ -522,8 +521,8 @@
     test_root: "{{ playbook_dir }}/.."
     test_install_mocks: "{{ test_tmp_path }}/install-bin"
     test_upgrade: "sudo apt upgrade -y"
-    # Journal apt simulé : blocs datés de « ago » secondes, avec une ligne
-    # Upgrade: ou Install:. « history: null » = pas de journal du tout.
+    # Simulated apt log: blocks dated "ago" seconds back, with an Upgrade:
+    # or Install: line. "history: null" = no log at all.
     test_install_cases:
       - name: no-apt-history
         history: null
@@ -534,7 +533,7 @@
       - name: last-upgrade-10min-ago
         history: [{ago: 7200, type: Upgrade}, {ago: 600, type: Upgrade}]
         upgrade: false
-      # une installation récente n'est pas une mise à jour
+      # a recent installation is not an upgrade
       - name: recent-install-only
         history: [{ago: 10800, type: Upgrade}, {ago: 600, type: Install}]
         upgrade: true
@@ -612,21 +611,21 @@
           - "'Enjoy' in run.stdout"
           - "'sudo apt update' in calls"
           - "'sudo apt install ansible git -y' in calls"
-          # tags et arguments supplémentaires transmis à ansible-playbook
+          # tags and extra arguments passed on to ansible-playbook
           - "'ansible-playbook playbook.yml -i hosts --tags standard,ap
               -e ap_psk=x' in calls"
           - (test_upgrade in calls) == case.upgrade
           - ('skipping upgrade' in run.stdout) == (not case.upgrade)
         fail_msg: >-
           {{ case.name }} : rc={{ run.rc }} stdout={{ run.stdout }}
-          stderr={{ run.stderr }} appels={{ calls }}
+          stderr={{ run.stderr }} calls={{ calls }}
         quiet: true
       loop: "{{ test_install_runs.results | zip(test_install_calls.results)
                 | list }}"
       loop_control:
         label: "{{ item.1.item.name }}"
 
-- name: "Tests : nettoyage"
+- name: "Tests: cleanup"
   hosts: localhost
   connection: local
   gather_facts: false
