@@ -2,8 +2,8 @@
 name: Lint
 
 "on":
-  # Sur les branches de PR, seul l'événement pull_request lance la CI
-  # (push + pull_request faisaient tourner chaque job deux fois)
+  # On PR branches, only the pull_request event runs the CI
+  # (push + pull_request used to run every job twice)
   push:
     branches: [main]
     paths-ignore: &docs
@@ -12,13 +12,13 @@ name: Lint
   pull_request:
     paths-ignore: *docs
 
-# Un nouveau push sur une PR annule le run précédent, devenu inutile ;
-# les runs de main vont toujours jusqu'au bout
+# A new push to a PR cancels the previous, now useless, run;
+# runs on main always complete
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Les jobs ne font que lire le code : token GITHUB_TOKEN en lecture seule
+# The jobs only read the code: read-only GITHUB_TOKEN
 permissions:
   contents: read
 
@@ -43,8 +43,8 @@ jobs:
       - name: ansible-lint
         uses: ansible/ansible-lint@v26.11.1
 
-  # Syntax check et tests dans un seul job : une seule machine et une seule
-  # installation d'Ansible. Ansible Lint, plus long, reste en parallèle.
+  # Syntax check and tests in a single job: one machine and one Ansible
+  # install. Ansible Lint, which takes longer, still runs in parallel.
   ansible:
     name: Syntax check & tests
     runs-on: ubuntu-latest
