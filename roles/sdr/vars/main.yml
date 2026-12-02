@@ -19,7 +19,7 @@ sdr_packages_to_install:
   - libfftw3-dev
   - moreutils
 
-# Versions épinglées (tag ou commit) pour des builds reproductibles
+# Pinned versions (tag or commit) for reproducible builds
 sdr_compilations:
   - name: "RTL-SDR Blog V4 drivers"
     repo: "https://github.com/rtlsdrblog/rtl-sdr-blog"

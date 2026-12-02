@@ -1,27 +1,27 @@
 #!/bin/bash
 
-# Typo
+# Text styles
 bold=$(tput bold)
 underline=$(tput sgr 0 1)
 reset=$(tput sgr0)
 
-rouge=$(	tput setaf 1)
-vert=$(		tput setaf 2)
-jaune=$(	tput setaf 3)
-bleu=$(		tput setaf 4)
-violet=$(	tput setaf 5)
+red=$(		tput setaf 1)
+green=$(	tput setaf 2)
+yellow=$(	tput setaf 3)
+blue=$(		tput setaf 4)
+magenta=$(	tput setaf 5)
 cyan=$(		tput setaf 6)
-gris=$(		tput setaf 7)
+grey=$(		tput setaf 7)
 
-# Fonctions
+# Functions
 shw_norm () { echo -en "${bold}$(tput setaf 9)${@}${reset}";	}
 shw_info () { echo -en "${bold}${cyan}${@}${reset}";		}
-shw_OK ()   { echo -en "${bold}${vert}OK!${@}${reset}";		}
-shw_warn () { echo -en "${bold}${violet}${@}${reset}";		}
-shw_err ()  { echo -en "${bold}${rouge}${@}${reset}";		}
-gris() 	    { echo -en "${bold}${gris}${@}${reset}";		}
-header()    { echo -e "${bold}${jaune}$*${reset}";		}
-headerU()   { echo -e "${underline}${bold}${jaune}$*${reset}";  }
+shw_OK ()   { echo -en "${bold}${green}OK!${@}${reset}";		}
+shw_warn () { echo -en "${bold}${magenta}${@}${reset}";		}
+shw_err ()  { echo -en "${bold}${red}${@}${reset}";		}
+shw_grey () { echo -en "${bold}${grey}${@}${reset}";		}
+header()    { echo -e "${bold}${yellow}$*${reset}";		}
+headerU()   { echo -e "${underline}${bold}${yellow}$*${reset}";  }
 
 clear && echo -e "\n\n"
 header "======================================================="
@@ -35,14 +35,14 @@ if [ $# -eq 0 ]
     exit 1
 fi
 
-# Arrêt à la première erreur à partir d'ici
+# Stop at the first error from here on
 set -eo pipefail
 
 sudo apt update
 sudo apt install ansible git -y
 
 installdir="$(mktemp -d /tmp/pi-XXXXXX)"
-# Nettoyage du clone à la sortie, même en cas d'erreur
+# Remove the clone on exit, even after an error
 trap 'shw_info "cleaning up...\n\n"; rm -rf "$installdir"' EXIT
 
 if ! git clone https://github.com/atao/raspberrypi-setup.git "$installdir"; then
@@ -52,16 +52,16 @@ if ! git clone https://github.com/atao/raspberrypi-setup.git "$installdir"; then
 fi
 
 cd "$installdir"
-# Les arguments suivants (ex. -e ap_psk=...) sont transmis à ansible-playbook
+# Extra arguments (e.g. -e ap_psk=...) are passed on to ansible-playbook
 ansible-playbook playbook.yml -i hosts --tags "$1" "${@:2}"
 cd - >/dev/null
 
-# Mise à jour des paquets, sautée si le système a été mis à jour il y a
-# moins d'une heure (relances successives du script, dist-upgrade du rôle
-# standard, unattended-upgrades...).
-# L'heure vient du journal d'apt : date (« Start-Date: ») du dernier bloc
-# contenant une ligne « Upgrade: ». apt n'écrit rien quand il n'y a rien à
-# mettre à jour : l'upgrade est alors relancé, sans effet.
+# Package upgrade, skipped when the system was upgraded less than an hour
+# ago (successive runs of the script, dist-upgrade of the standard role,
+# unattended-upgrades...).
+# The time comes from apt's log: date ("Start-Date:") of the last block
+# containing an "Upgrade:" line. apt logs nothing when there is nothing to
+# upgrade: the upgrade then runs again, with nothing to do.
 apt_history="${APT_HISTORY_LOG:-/var/log/apt/history.log}"
 upgrade_interval=3600
 

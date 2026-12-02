@@ -1,46 +1,46 @@
-" Annule la compatibilite avec l'ancetre Vi : totalement indispensable
+" Drop compatibility with the old Vi: absolutely required
 set nocompatible
-" -- Affichage
-set title " Met a jour le titre de votre fenetre ou de
-" votre terminal
-set number " Affiche le numero des lignes
-set ruler " Affiche la position actuelle du curseur
-set wrap " Affiche les lignes trop longues sur plusieurs
-" lignes
-set scrolloff=3 " Affiche un minimum de 3 lignes autour du curseur
-" (pour le scroll)
-" -- Recherche
-set ignorecase " Ignore la casse lors d'une recherche
-set smartcase " Si une recherche contient une majuscule,
-" re-active la sensibilite a la casse
-set incsearch " Surligne les resultats de recherche pendant la
-" saisie
-set hlsearch " Surligne les resultats de recherche
+" -- Display
+set title " Update the title of your window or of
+" your terminal
+set number " Show line numbers
+set ruler " Show the current cursor position
+set wrap " Show long lines on several
+" lines
+set scrolloff=3 " Keep at least 3 lines around the cursor
+" (when scrolling)
+" -- Search
+set ignorecase " Ignore case when searching
+set smartcase " If a search contains an uppercase letter,
+" make it case sensitive again
+set incsearch " Highlight search results while
+" typing
+set hlsearch " Highlight search results
 " -- Beep
-set visualbell " Empeche Vim de beeper
-set noerrorbells " Empeche Vim de beeper
-" Active le comportement 'habituel' de la touche retour en arriere
+set visualbell " Stop Vim from beeping
+set noerrorbells " Stop Vim from beeping
+" Make the backspace key behave the 'usual' way
 set backspace=indent,eol,start
-" Cache les fichiers lors de l'ouverture d'autres fichiers
+" Hide buffers instead of closing them when opening other files
 set hidden
 
-" Active la coloration syntaxique
+" Enable syntax highlighting
 syntax enable
-" Active les comportements specifiques aux types de fichiers comme
-" la syntaxe et l'indentation
+" Enable file type specific behaviour such as
+" syntax and indentation
 filetype on
 filetype plugin on
 filetype indent on
 
-"Options pour YAML : tab=2, indent automatique, espaces au lieu de tabs, numéros de ligne
-"Note : sts=0 pour YAML peut être indésirable ; généralement softtabstop=2 ou unset.
+"YAML options: tab=2, automatic indent, spaces instead of tabs, line numbers
+"Note: sts=0 may be unwanted for YAML; usually softtabstop=2 or unset.
 augroup yaml_settings
 autocmd!
 autocmd FileType yaml setlocal tabstop=2 shiftwidth=2 softtabstop=0 expandtab autoindent number
 augroup END
 
-" Utilise la version sombre de Solarized
+" Use the dark version of Solarized
 set background=dark
-" Active les couleurs 24-bits dans le terminal
+" Enable 24-bit colors in the terminal
 set termguicolors
 colorscheme solarized

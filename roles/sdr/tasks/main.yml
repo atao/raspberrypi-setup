@@ -1,5 +1,5 @@
 ---
-- name: Installation et configuration de la suite SDR
+- name: Install and configure the SDR suite
   become: true
   become_user: root
   block:

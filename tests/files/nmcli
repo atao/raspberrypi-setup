@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Faux nmcli pour tester CheckAP.sh sans NetworkManager.
-# Comportement piloté par variables d'environnement :
-#   MOCK_ETH        : "present" (défaut) ou "absent" (pas d'interface Ethernet)
-#   MOCK_ETH_STATE  : état de eth0 (défaut "connected")
-#   MOCK_AP_ACTIVE  : "yes" si la connexion AP est active (défaut "no")
-#   MOCK_UP_RC      : code retour de « nmcli connection up » (défaut 0)
-#   MOCK_RADIO      : état initial de la radio Wi-Fi, "enabled" (défaut)
-#                     ou "disabled"
-#   MOCK_WIFI_STUCK : "yes" si wlan0 reste « unavailable » même radio allumée
-#   MOCK_VETH       : "yes" pour lister d'abord une interface Docker
+# Fake nmcli to test CheckAP.sh without NetworkManager.
+# Behaviour driven by environment variables:
+#   MOCK_ETH        : "present" (default) or "absent" (no Ethernet interface)
+#   MOCK_ETH_STATE  : state of eth0 (default "connected")
+#   MOCK_AP_ACTIVE  : "yes" if the AP connection is active (default "no")
+#   MOCK_UP_RC      : exit code of "nmcli connection up" (default 0)
+#   MOCK_RADIO      : initial state of the Wi-Fi radio, "enabled" (default)
+#                     or "disabled"
+#   MOCK_WIFI_STUCK : "yes" if wlan0 stays "unavailable" even with the radio on
+#   MOCK_VETH       : "yes" to list a Docker interface first
 #                     (vethXXX, type ethernet, unmanaged)
-#   MOCK_LOG        : fichier où sont journalisés les appels qui modifient
-#                     l'état (connection up/down, radio wifi on/off)
-# L'état de la radio est conservé d'un appel à l'autre dans MOCK_LOG.radio.
-# Pour le dispatcher 90-checkap, « device show » connaît eth0 (ethernet),
-# wlan0 (wifi) et p2p-dev-wlan0 (wifi-p2p) ; toute autre interface est
-# inconnue (code 10, comme le vrai nmcli).
+#   MOCK_LOG        : file where the calls that change state are logged
+#                     (connection up/down, radio wifi on/off)
+# The radio state is kept between calls in MOCK_LOG.radio.
+# For the 90-checkap dispatcher, "device show" knows eth0 (ethernet),
+# wlan0 (wifi) and p2p-dev-wlan0 (wifi-p2p); any other interface is
+# unknown (exit code 10, like the real nmcli).
 set -u
 
 args="$*"
@@ -50,7 +50,7 @@ case "$args" in
     echo "wlan0:$(wlan_state)"
     ;;
   "-t -f DEVICE,TYPE,STATE device status")
-    # interface Docker non gérée, de type ethernet, listée en premier
+    # unmanaged Docker interface, of type ethernet, listed first
     [ "${MOCK_VETH:-no}" = "yes" ] && echo "vethb8107ef:ethernet:unmanaged"
     [ "${MOCK_ETH:-present}" = "present" ] \
       && echo "eth0:ethernet:${MOCK_ETH_STATE:-connected}"
@@ -88,7 +88,7 @@ case "$args" in
     fi
     ;;
   *)
-    echo "nmcli (mock): appel inattendu : $args" >&2
+    echo "nmcli (mock): unexpected call: $args" >&2
     exit 99
     ;;
 esac
