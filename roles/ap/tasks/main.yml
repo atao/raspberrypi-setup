@@ -82,8 +82,10 @@
           [Service]
           Type=oneshot
 
-          # Wait until NetworkManager has completed initialization
-          ExecStartPre=/usr/bin/nm-online -q --timeout=60
+          # Wait until NetworkManager has completed its startup
+          # (-s : startup only, not connectivity, so the AP can still be
+          # started when no network is available at all)
+          ExecStartPre=-/usr/bin/nm-online -s -q --timeout=60
 
           # Run the script in debug mode
           ExecStart=/usr/local/bin/CheckAP.sh debug
@@ -100,6 +102,14 @@
 
           [Install]
           WantedBy=multi-user.target
+
+    - name: Run CheckAP when an Ethernet link goes up or down
+      ansible.builtin.copy:
+        src: 90-checkap
+        dest: /etc/NetworkManager/dispatcher.d/90-checkap
+        owner: root
+        group: root
+        mode: '0755'
 
     - name: Enable and start checkap.service
       ansible.builtin.systemd:
