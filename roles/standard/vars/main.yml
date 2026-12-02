@@ -21,8 +21,8 @@ standard_apt_packages:
   - jq
 
 standard_bashrc_aliases:
-  - "alias ll='ls -l'"
-  - "alias la='ls -la'"
+  - "alias ll='ls -lh'"
+  - "alias la='ls -lah'"
   - "alias lla='ls -lah'"
   - "alias fuck='sudo $(history -p !!)'"
 
