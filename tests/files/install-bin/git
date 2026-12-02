@@ -1,0 +1,8 @@
+#!/bin/sh
+# Faux git pour tester install.sh : « git clone URL DIR » crée seulement DIR.
+echo "git $*" >> "${MOCK_LOG:-/dev/null}"
+if [ "$1" = "clone" ]; then
+    for dir; do :; done
+    mkdir -p "$dir"
+fi
+exit 0

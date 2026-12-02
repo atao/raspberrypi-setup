@@ -1,0 +1,8 @@
+#!/bin/sh
+# Faux sudo pour tester install.sh : journalise la commande dans MOCK_LOG
+# sans l'exécuter. MOCK_UPGRADE_RC simule l'échec de « apt upgrade ».
+echo "sudo $*" >> "${MOCK_LOG:-/dev/null}"
+if [ "$*" = "apt upgrade -y" ]; then
+    exit "${MOCK_UPGRADE_RC:-0}"
+fi
+exit 0

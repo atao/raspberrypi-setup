@@ -514,6 +514,142 @@
       loop_control:
         label: "{{ item.1.item.iface }} {{ item.1.item.action }}"
 
+- name: "Tests : install.sh (sudo, git et ansible-playbook simulés)"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    test_root: "{{ playbook_dir }}/.."
+    test_install_mocks: "{{ test_tmp_path }}/install-bin"
+    test_state: "{{ test_tmp_path }}/state"
+    test_stamp: "{{ test_state }}/raspberrypi-setup/last-upgrade"
+    test_install_env:
+      PATH: "{{ test_install_mocks }}:/usr/bin:/bin"
+      TERM: dumb
+      HOME: "{{ test_tmp_path }}"
+      XDG_STATE_HOME: "{{ test_state }}"
+    test_upgrade: "sudo apt upgrade -y"
+  tasks:
+    - name: Install the install.sh mocks
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/install-bin/"
+        dest: "{{ test_install_mocks }}/"
+        mode: '0755'
+
+    # 1er lancement : pas d'horodatage, upgrade puis horodatage écrit
+    - name: Run install.sh a first time
+      ansible.builtin.command:
+        argv: [bash, "{{ test_root }}/install.sh", "standard,ap", -e, ap_psk=x]
+      environment: "{{ test_install_env
+        | combine({'MOCK_LOG': test_tmp_path ~ '/install-1.log'}) }}"
+      register: test_install_1
+      changed_when: false
+
+    - name: Read calls of the first run
+      ansible.builtin.slurp:
+        src: "{{ test_tmp_path }}/install-1.log"
+      register: test_install_1_calls
+
+    - name: Check stamp after the first run
+      ansible.builtin.stat:
+        path: "{{ test_stamp }}"
+      register: test_stamp_1
+
+    - name: Check the first run
+      vars:
+        calls: "{{ test_install_1_calls.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'sudo apt update' in calls"
+          - "'sudo apt install ansible git -y' in calls"
+          # tags et arguments supplémentaires transmis à ansible-playbook
+          - "'ansible-playbook playbook.yml -i hosts --tags standard,ap
+              -e ap_psk=x' in calls"
+          - test_upgrade in calls
+          - test_stamp_1.stat.exists
+          - "'Enjoy' in test_install_1.stdout"
+        fail_msg: "1er lancement : {{ calls }}"
+
+    # 2e lancement juste après : upgrade sauté
+    - name: Run install.sh again within the hour
+      ansible.builtin.command:
+        argv: [bash, "{{ test_root }}/install.sh", standard]
+      environment: "{{ test_install_env
+        | combine({'MOCK_LOG': test_tmp_path ~ '/install-2.log'}) }}"
+      register: test_install_2
+      changed_when: false
+
+    - name: Read calls of the second run
+      ansible.builtin.slurp:
+        src: "{{ test_tmp_path }}/install-2.log"
+      register: test_install_2_calls
+
+    - name: Check that the upgrade was skipped
+      vars:
+        calls: "{{ test_install_2_calls.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - test_upgrade not in calls
+          - "'less than an hour ago, skipping upgrade' in test_install_2.stdout"
+          # le reste du script tourne normalement
+          - "'ansible-playbook playbook.yml' in calls"
+        fail_msg: "2e lancement : {{ calls }}"
+
+    # Horodatage vieux de 2 h : upgrade relancé
+    - name: Age the stamp by two hours
+      ansible.builtin.file:
+        path: "{{ test_stamp }}"
+        state: touch
+        modification_time: >-
+          {{ '%Y%m%d%H%M.%S'
+             | ansible.builtin.strftime((now().timestamp() - 7200) | int) }}
+        access_time: preserve
+
+    - name: Run install.sh after more than an hour
+      ansible.builtin.command:
+        argv: [bash, "{{ test_root }}/install.sh", standard]
+      environment: "{{ test_install_env
+        | combine({'MOCK_LOG': test_tmp_path ~ '/install-3.log'}) }}"
+      changed_when: false
+
+    - name: Read calls of the third run
+      ansible.builtin.slurp:
+        src: "{{ test_tmp_path }}/install-3.log"
+      register: test_install_3_calls
+
+    - name: Check stamp after the third run
+      ansible.builtin.stat:
+        path: "{{ test_stamp }}"
+      register: test_stamp_3
+
+    - name: Check that the upgrade ran again and the stamp was refreshed
+      ansible.builtin.assert:
+        that:
+          - test_upgrade in (test_install_3_calls.content | b64decode)
+          - test_stamp_3.stat.mtime > now().timestamp() - 60
+
+    # Échec de l'upgrade : erreur et pas d'horodatage (sinon le prochain
+    # lancement sauterait un upgrade jamais fait)
+    - name: Run install.sh with a failing upgrade
+      ansible.builtin.command:
+        argv: [bash, "{{ test_root }}/install.sh", standard]
+      environment: "{{ test_install_env | combine({
+          'XDG_STATE_HOME': test_tmp_path ~ '/state-failed',
+          'MOCK_LOG': test_tmp_path ~ '/install-4.log',
+          'MOCK_UPGRADE_RC': '100'}) }}"
+      register: test_install_4
+      changed_when: false
+      failed_when: test_install_4.rc == 0
+
+    - name: Check stamp after the failed upgrade
+      ansible.builtin.stat:
+        path: "{{ test_tmp_path }}/state-failed/raspberrypi-setup/last-upgrade"
+      register: test_stamp_4
+
+    - name: Check that no stamp was written
+      ansible.builtin.assert:
+        that: not test_stamp_4.stat.exists
+
 - name: "Tests : nettoyage"
   hosts: localhost
   connection: local
