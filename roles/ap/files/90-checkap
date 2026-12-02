@@ -1,0 +1,20 @@
+#!/bin/sh
+# NetworkManager dispatcher : relance CheckAP quand une interface Ethernet
+# se connecte ou se déconnecte (branchement / débranchement du câble).
+# Arguments fournis par NetworkManager : $1 = interface, $2 = action.
+
+IFACE="$1"
+ACTION="$2"
+
+case "$ACTION" in
+    up|down) ;;
+    *) exit 0 ;;
+esac
+
+# Ignorer les interfaces non Ethernet (dont wlan0, pour éviter une boucle
+# quand CheckAP active ou désactive le point d'accès)
+TYPE=$(nmcli -t -g GENERAL.TYPE device show "$IFACE" 2>/dev/null)
+[ "$TYPE" = "ethernet" ] || exit 0
+
+# Sans bloquer le dispatcher ; la sortie va dans le journal de checkap.service
+systemctl --no-block restart checkap.service
