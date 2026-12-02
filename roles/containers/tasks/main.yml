@@ -1,74 +1,73 @@
 ---
 - name: Container portainer/portainer-ce:latest
-  block:
-   - name: Create volume portainer_data
-     become: true
-     become_user: root
-     community.docker.docker_volume:
-      name: portainer_data
-   - name: Create container portainer-ce
-     become: true
-     become_user: root
-     community.docker.docker_container:
-      name: portainer
-      image: portainer/portainer-ce
-      state: started
-      recreate: false
-      pull: true
-      detach: true
-      restart_policy: "always"
-      ports:
-       - "8000:8000"
-       - "9443:9443"
-      volumes:
-       - /var/run/docker.sock:/var/run/docker.sock
-       - portainer_data:/data
+  become: true
+  become_user: root
   tags: portainer
+  block:
+    - name: Create volume portainer_data
+      community.docker.docker_volume:
+        name: portainer_data
+    - name: Create container portainer-ce
+      community.docker.docker_container:
+        name: portainer
+        image: portainer/portainer-ce
+        state: started
+        recreate: false
+        pull: true
+        detach: true
+        restart_policy: "always"
+        ports:
+          - "8000:8000"
+          - "9443:9443"
+        volumes:
+          - /var/run/docker.sock:/var/run/docker.sock
+          - portainer_data:/data
 
 - name: Container jlesage/jdownloader-2
   become: true
   become_user: root
   community.docker.docker_container:
-   name: jdownloader-2
-   image: jlesage/jdownloader-2
-   state: started
-   recreate: false
-   pull: true
-   detach: true
-   auto_remove: true
-   ports:
-    - "5800:5800"
-   volumes:
-    - "{{ ansible_facts['env']['HOME'] }}/jdownloader:/config"
-    - /mnt:/output
-   env:
-    "JDOWNLOADER_HEADLESS": "0"
+    name: jdownloader-2
+    image: jlesage/jdownloader-2
+    state: started
+    recreate: false
+    pull: true
+    detach: true
+    auto_remove: "{{ containers_jd2_auto_remove | bool }}"
+    ports:
+      - "5800:5800"
+    volumes:
+      - "{{ ansible_facts['env']['HOME'] }}/jdownloader:/config"
+      - /mnt:/output
+    env:
+      JDOWNLOADER_HEADLESS: "{{ containers_jd2_headless | string }}"
   tags: jd2
 
 - name: Create rotating Tor HTTP proxy container
   become: true
   become_user: root
   community.docker.docker_container:
-   name: rotating-tor-http-proxy
-   image: zhaowde/rotating-tor-http-proxy
-   state: started
-   recreate: false
-   detach: true
-   restart_policy: "always"
-   ports:
-    - "3128:3128"
-    - "4444:4444"
-   env:
-    TOR_INSTANCES: "5"
-    TOR_REBUILD_INTERVAL: "3600"
+    name: rotating-tor-http-proxy
+    image: zhaowde/rotating-tor-http-proxy
+    state: started
+    recreate: false
+    detach: true
+    restart_policy: "always"
+    ports:
+      - "3128:3128"
+      - "4444:4444"
+    env:
+      TOR_INSTANCES: "5"
+      TOR_REBUILD_INTERVAL: "3600"
   tags: proxy
 
 - name: Get list of containers
   become: true
   become_user: root
-  command: docker ps -a
-  register: docker_containers
+  ansible.builtin.command: docker ps -a
+  register: containers_list
+  changed_when: false
 
 - name: Show state of Docker containers
-  debug:
-   var: docker_containers.stdout_lines
+  ansible.builtin.debug:
+    var: containers_list.stdout_lines

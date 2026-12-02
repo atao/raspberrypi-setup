@@ -1,0 +1,7 @@
+---
+# Collections Ansible utilisées par les rôles (déjà incluses dans le paquet
+# Debian « ansible » ; nécessaires avec ansible-core seul) :
+#   ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: community.docker
+  - name: community.general

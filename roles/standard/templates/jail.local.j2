@@ -1,9 +1,9 @@
 # {{ ansible_managed }}
 [DEFAULT]
-ignoreip = {{ fail2ban_ignoreip | join(' ') }}
-bantime = {{ fail2ban_bantime }}
-findtime = {{ fail2ban_findtime }}
-maxretry = {{ fail2ban_maxretry }}
+ignoreip = {{ standard_fail2ban_ignoreip | join(' ') }}
+bantime = {{ standard_fail2ban_bantime }}
+findtime = {{ standard_fail2ban_findtime }}
+maxretry = {{ standard_fail2ban_maxretry }}
 backend = systemd
 action = %(action_)s
 
@@ -14,5 +14,5 @@ enabled = true
 port = ssh
 logpath = %(sshd_log)s
 backend = %(sshd_backend)s
-maxretry = {{ fail2ban_sshd_maxretry }}
-bantime = {{ fail2ban_sshd_bantime }}
+maxretry = {{ standard_fail2ban_sshd_maxretry }}
+bantime = {{ standard_fail2ban_sshd_bantime }}

@@ -1,6 +1,10 @@
 ---
-apt_packages:
+tor_apt_packages:
   - tor
   - proxychains
   - python3-socks
   - netcat-openbsd
+
+tor_check_script_url: "{{ 'https://gist.githubusercontent.com/atao/' \
+  'e5bdee72501b94d3aa9ddf9b5399792f/raw/' \
+  'd6beebe73b656ee8ef38f9f981225e67fe359173/check_tor.py' }}"

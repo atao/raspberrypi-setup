@@ -35,24 +35,26 @@ if [ $# -eq 0 ]
     exit 1
 fi
 
+# Arrêt à la première erreur à partir d'ici
+set -eo pipefail
+
 sudo apt update
 sudo apt install ansible git -y
 
-installdir="/tmp/pi-$RANDOM"
-mkdir $installdir
+installdir="$(mktemp -d /tmp/pi-XXXXXX)"
+# Nettoyage du clone à la sortie, même en cas d'erreur
+trap 'shw_info "cleaning up...\n\n"; rm -rf "$installdir"' EXIT
 
-git clone https://github.com/atao/raspberrypi-setup.git $installdir
-if [ ! -d $installdir ]; then
-    shw_err "git cloned failed\n"
+if ! git clone https://github.com/atao/raspberrypi-setup.git "$installdir"; then
+    shw_err "git clone failed\n"
     shw_err "exiting...\n"
     exit 1
-else
-    cd $installdir
-    ansible-playbook playbook.yml -i localhost --tags $1
 fi
 
-shw_info "cleaning up...\n\n"
-rm -Rfv /tmp/$installdir
+cd "$installdir"
+# Les arguments suivants (ex. -e ap_psk=...) sont transmis à ansible-playbook
+ansible-playbook playbook.yml -i hosts --tags "$1" "${@:2}"
+cd - >/dev/null
 
 shw_info "Upgrade packages...\n\n"
 sudo apt upgrade -y
