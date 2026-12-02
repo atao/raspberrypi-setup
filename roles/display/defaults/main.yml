@@ -1,5 +1,5 @@
 ---
-# Script LCD-show à exécuter selon l'écran (LCD35-show, LCD7B-show, ...)
-# Liste : https://github.com/goodtft/LCD-show
+# LCD-show script to run for your screen (LCD35-show, LCD7B-show, ...)
+# List: https://github.com/goodtft/LCD-show
 display_lcd_script: "LCD7B-show"
 display_lcd_show_version: "a36c00a55e11f0de3b4be0e66f0a2cec47076e23"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Faux systemctl pour tester le dispatcher 90-checkap : journalise ses
-# arguments dans MOCK_LOG au lieu de piloter systemd.
+# Fake systemctl to test the 90-checkap dispatcher: logs its arguments
+# to MOCK_LOG instead of driving systemd.
 echo "systemctl $*" >> "${MOCK_LOG:-/dev/null}"
 exit 0

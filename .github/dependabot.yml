@@ -1,5 +1,5 @@
 ---
-# Mises à jour automatiques des dépendances (Dependabot).
+# Automatic dependency updates (Dependabot).
 version: 2
 updates:
   - package-ecosystem: github-actions

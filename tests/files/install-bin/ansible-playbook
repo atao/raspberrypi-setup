@@ -1,4 +1,4 @@
 #!/bin/sh
-# Faux ansible-playbook pour tester install.sh : journalise ses arguments.
+# Fake ansible-playbook to test install.sh: logs its arguments.
 echo "ansible-playbook $*" >> "${MOCK_LOG:-/dev/null}"
 exit 0
