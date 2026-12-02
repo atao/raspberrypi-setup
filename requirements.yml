@@ -1,7 +1,9 @@
 ---
-# Ansible collections used by the roles (already included in the Debian
-# "ansible" package; needed with ansible-core alone):
+# Ansible collections used by the roles and ansible.cfg (already included in
+# the Debian "ansible" package; needed with ansible-core alone):
 #   ansible-galaxy collection install -r requirements.yml
 collections:
   - name: community.docker
   - name: community.general
+  # profile_tasks callback (time spent)
+  - name: ansible.posix

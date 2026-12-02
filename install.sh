@@ -56,28 +56,5 @@ cd "$installdir"
 ansible-playbook playbook.yml -i hosts --tags "$1" "${@:2}"
 cd - >/dev/null
 
-# Package upgrade, skipped when the system was upgraded less than an hour
-# ago (successive runs of the script, dist-upgrade of the standard role,
-# unattended-upgrades...).
-# The time comes from apt's log: date ("Start-Date:") of the last block
-# containing an "Upgrade:" line. apt logs nothing when there is nothing to
-# upgrade: the upgrade then runs again, with nothing to do.
-apt_history="${APT_HISTORY_LOG:-/var/log/apt/history.log}"
-upgrade_interval=3600
-
-last_upgrade=$(
-    awk '/^Start-Date:/ {date = $2 " " $3} /^Upgrade:/ {last = date}
-         END {print last}' "$apt_history" 2>/dev/null || true
-)
-last_upgrade_epoch=$(date -d "$last_upgrade" +%s 2>/dev/null || echo 0)
-[ -n "$last_upgrade" ] || last_upgrade_epoch=0
-
-if [ $(( $(date +%s) - last_upgrade_epoch )) -lt "$upgrade_interval" ]; then
-    shw_info "Packages upgraded less than an hour ago ($last_upgrade), skipping upgrade.\n\n"
-else
-    shw_info "Upgrade packages...\n\n"
-    sudo apt upgrade -y
-fi
-
 shw_OK " Enjoy!\n"
 exit 0
