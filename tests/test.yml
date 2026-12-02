@@ -295,16 +295,30 @@
     test_mock_dir: "{{ test_tmp_path }}/mockbin"
     test_script: "{{ test_tmp_path }}/CheckAP.sh"
     test_scenarios:
+      # Câble branché : AP coupé et radio Wi-Fi éteinte
       - name: eth-up-ap-active
         env: {MOCK_ETH_STATE: connected, MOCK_AP_ACTIVE: "yes"}
         rc: 0
         stdout: "disabled (Ethernet connected)"
-        calls: "connection down RaspberryAP"
+        calls: "connection down RaspberryAP\nradio wifi off"
       - name: eth-up-ap-inactive
         env: {MOCK_ETH_STATE: connected, MOCK_AP_ACTIVE: "no"}
         rc: 0
+        stdout: "Wi-Fi radio turned off"
+        calls: "radio wifi off"
+      # une veth Docker (ethernet, unmanaged) listée avant eth0 ne doit pas
+      # être prise pour le câble
+      - name: eth-up-docker-veth-first
+        env: {MOCK_ETH_STATE: connected, MOCK_VETH: "yes"}
+        rc: 0
+        stdout: "already disabled"
+        calls: "radio wifi off"
+      - name: eth-up-radio-already-off
+        env: {MOCK_ETH_STATE: connected, MOCK_RADIO: disabled}
+        rc: 0
         stdout: "already disabled"
         calls: ""
+      # Câble débranché : radio rallumée si besoin, puis AP activé
       - name: eth-down-ap-active
         env: {MOCK_ETH_STATE: unavailable, MOCK_AP_ACTIVE: "yes"}
         rc: 0
@@ -315,6 +329,21 @@
         rc: 0
         stdout: "enabled (Ethernet unavailable)"
         calls: "connection up RaspberryAP"
+      - name: eth-down-radio-off
+        env: {MOCK_ETH_STATE: disconnected, MOCK_RADIO: disabled}
+        rc: 0
+        stdout: "Wi-Fi radio turned on"
+        calls: "radio wifi on\nconnection up RaspberryAP"
+      - name: eth-down-wifi-never-available
+        env:
+          MOCK_ETH_STATE: disconnected
+          MOCK_RADIO: disabled
+          MOCK_WIFI_STUCK: "yes"
+          CHECKAP_WIFI_TIMEOUT: "1"
+        rc: 1
+        stdout: "Wi-Fi radio turned on"
+        stderr: "Wi-Fi device not available"
+        calls: "radio wifi on"
       - name: eth-connecting-is-not-connected
         env: {MOCK_ETH_STATE: "connecting (getting IP configuration)"}
         rc: 0
@@ -410,6 +439,7 @@
       failed_when: >-
         test_debug.rc != 0
         or "Ethernet interface detected: 'eth0'" not in test_debug.stdout
+        or "Wi-Fi radio: enabled" not in test_debug.stdout
 
 - name: "Tests : dispatcher NetworkManager 90-checkap"
   hosts: localhost
