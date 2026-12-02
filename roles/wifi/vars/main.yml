@@ -1,5 +1,5 @@
 ---
-apt_packages:
+wifi_apt_packages:
   - aircrack-ng
   - wifite
   # hcxdumptool dependencies

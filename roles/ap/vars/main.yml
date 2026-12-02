@@ -1,5 +1,9 @@
 ---
 ap_conn_name: "RaspberryAP"   # NM connection name
 ap_ssid: "raspberry"          # SSID
-ap_psk: "raspberry"           # WPA2 passphrase
+# WPA2 passphrase (8 caractères minimum).
+# ⚠ Valeur par défaut publique : CHANGEZ-LA, ici ou via
+#   ansible-playbook ... -e ap_psk='votre-mot-de-passe'
+ap_psk: "raspberry"
 ap_wireless_band: "bg"        # bg for 2.4GHz
+ap_ipv4_address: "10.0.0.1/24"  # Pi address on the AP network

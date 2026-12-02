@@ -1,7 +1,37 @@
 ---
-apt_packages:
+rfid_apt_packages:
   - libnfc-bin
   - libnfc-examples
   - mfoc
   - mfcuk
   - xxd
+
+# Versions épinglées des fichiers téléchargés
+rfid_mct_version: "v4.3.1"
+rfid_mct2dmp_commit: "5c0c9219749189b7c5ff1d93bc6ef0bcd91fa77e"
+rfid_classicconverter_commit: "ccdcf5bc049ae06c730b6513adc79c1442b680d6"
+
+rfid_mct_keys_url: "{{ 'https://raw.githubusercontent.com/ikarus23/' \
+  'MifareClassicTool/' ~ rfid_mct_version ~ \
+  '/Mifare%20Classic%20Tool/app/src/main/assets/key-files' }}"
+
+rfid_downloads:
+  - url: "{{ rfid_mct_keys_url }}/std.keys"
+    dest: "std.keys"
+    mode: "0644"
+  - url: "{{ rfid_mct_keys_url }}/extended-std.keys"
+    dest: "extended-std.keys"
+    mode: "0644"
+  - url: "{{ 'https://raw.githubusercontent.com/blogmotion/' \
+      'bm-mifare-classic/' ~ rfid_mct2dmp_commit ~ \
+      '/conversion/mct2dmp%20-%20bash%20version/mct2dmp.sh' }}"
+    dest: "mct2dmp.sh"
+    mode: "0755"
+  - url: "{{ 'https://raw.githubusercontent.com/equipter/ClassicConverter/' \
+      ~ rfid_classicconverter_commit ~ '/4B_Converter.py' }}"
+    dest: "4B_Converter.py"
+    mode: "0755"
+  - url: "{{ 'https://raw.githubusercontent.com/equipter/ClassicConverter/' \
+      ~ rfid_classicconverter_commit ~ '/7B_Converter.py' }}"
+    dest: "7B_Converter.py"
+    mode: "0755"

@@ -3,24 +3,24 @@
   hosts: "RaspberryPi"
   gather_facts: true
   become: true
-  become_user: "{{ lookup('env', 'USER') }}"
+  # Sous « sudo ansible-playbook », USER vaut root : on cible l'utilisateur
+  # réel (SUDO_USER) pour que les fichiers aillent dans son HOME.
+  become_user: >-
+    {{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}
   roles:
     - role: "ap"
       tags:
         - ap
+    # docker doit précéder containers : les conteneurs ont besoin de Docker
+    - role: "docker"
+      tags:
+        - docker
     - role: "containers"
       tags:
         - containers
     - role: "display"
       tags:
         - display
-        - never
-    - role: "docker"
-      tags:
-        - docker
-    - role: "jackit"
-      tags:
-        - jackit
         - never
     - role: "tor"
       tags:

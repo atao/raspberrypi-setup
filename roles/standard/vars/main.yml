@@ -1,5 +1,5 @@
 ---
-apt_packages:
+standard_apt_packages:
   - tmux
   - screen
   - htop
@@ -20,16 +20,17 @@ apt_packages:
   - bash-completion
   - jq
 
-bashrc_aliases:
+standard_bashrc_aliases:
   - "alias ll='ls -l'"
   - "alias la='ls -la'"
   - "alias lla='ls -lah'"
   - "alias fuck='sudo $(history -p !!)'"
 
-colorscheme_solarized_url: "{{ 'https://raw.githubusercontent.com/ericbn/' \
-                            'vim-solarized/master/colors/solarized.vim' }}"
+standard_colorscheme_solarized_url: "{{ 'https://raw.githubusercontent.com/' \
+  'ericbn/vim-solarized/034333b1c8b42886e79dd30de458f16172d324ba/' \
+  'colors/solarized.vim' }}"
 
-fail2ban_ignoreip:
+standard_fail2ban_ignoreip:
   - "127.0.0.1/8"
   - "::1"
   - "10.0.0.0/8"
@@ -37,8 +38,8 @@ fail2ban_ignoreip:
   - "192.168.0.0/16"
   - "fc00::/7"
   - "fe80::/10"
-fail2ban_bantime: "1h"
-fail2ban_findtime: "10m"
-fail2ban_maxretry: 5
-fail2ban_sshd_maxretry: 3
-fail2ban_sshd_bantime: "2h"
+standard_fail2ban_bantime: "1h"
+standard_fail2ban_findtime: "10m"
+standard_fail2ban_maxretry: 5
+standard_fail2ban_sshd_maxretry: 3
+standard_fail2ban_sshd_bantime: "2h"

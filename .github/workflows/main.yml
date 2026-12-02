@@ -1,11 +1,11 @@
 ---
-name: YAML Lint
+name: Lint
 
-on: [push, pull_request]
+"on": [push, pull_request]
 
 jobs:
-  lintAllTheThings:
-    name: Lint
+  yamllint:
+    name: YAML Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -13,3 +13,23 @@ jobs:
         uses: ibiqlik/action-yamllint@v3
         with:
           file_or_dir: .
+
+  ansible-lint:
+    name: Ansible Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: ansible-lint
+        uses: ansible/ansible-lint@v26.11.1
+
+  syntax-check:
+    name: Syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Ansible and collections
+        run: |
+          pipx install ansible-core
+          ansible-galaxy collection install -r requirements.yml
+      - name: Syntax check
+        run: ansible-playbook playbook.yml -i hosts --syntax-check

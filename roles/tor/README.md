@@ -1,5 +1,5 @@
-I chose to remove [multitor](../multitor/tasks/main.yml) from the project.
-It's replaced by the "proxy" tag that will install Tor.
+The former multitor role has been removed from the project.
+It's replaced by the "tor" tag that will install Tor.
 
 An alternative way to change your ip quickly, run commands :
 
