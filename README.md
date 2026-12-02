@@ -36,7 +36,7 @@ Before run command you must setup your Pi with [Raspberry Pi Imager](https://www
 
 Next run command :
 
-```
+```bash
 curl -s https://raw.githubusercontent.com/atao/raspberrypi-setup/main/install.sh | bash -s -- all
 ```
 
@@ -44,7 +44,7 @@ curl -s https://raw.githubusercontent.com/atao/raspberrypi-setup/main/install.sh
 
 To setup run the following command :
 
-```
+```bash
 git clone https://github.com/atao/raspberrypi-setup.git
 cd raspberrypi-setup
 ansible-playbook playbook.yml -i hosts --tags all -K
@@ -52,12 +52,12 @@ ansible-playbook playbook.yml -i hosts --tags all -K
 
 Run it as your regular user (`-K` asks for the sudo password). If you only have `ansible-core`, install the required collections first :
 
-```
+```bash
 ansible-galaxy collection install -r requirements.yml
 ```
 
 List playbook tasks :
-```
+```bash
 ansible-playbook playbook.yml -i hosts --list-tasks
 ```
 
@@ -75,7 +75,7 @@ Docker's virtual interfaces (`veth…`, unmanaged by NetworkManager) are ignored
 
 Set your own passphrase (8 characters minimum) either in [roles/ap/vars/main.yml](roles/ap/vars/main.yml) (`ap_psk`), or on the command line :
 
-```
+```bash
 ansible-playbook playbook.yml -i hosts --tags ap -K -e ap_psk='your-passphrase'
 ```
 
@@ -83,30 +83,30 @@ To change it later, run the same command again: the existing connection is updat
 
 ## Examples
 Install only some tags :
-```
+```bash
 curl -s https://raw.githubusercontent.com/atao/raspberrypi-setup/main/install.sh | bash -s -- standard,proxy,rfid,docker,web,jd2
 ```
 
 Extra arguments are passed to `ansible-playbook`, for example to set the hotspot passphrase :
-```
+```bash
 curl -s https://raw.githubusercontent.com/atao/raspberrypi-setup/main/install.sh | bash -s -- standard,ap -e ap_psk='your-passphrase'
 ```
 
 ## Debug
 Yaml lint
-```
+```bash
 yamllint playbook.yml roles/
 ```
 Ansible lint
-```
+```bash
 ansible-lint
 ```
 Check syntax :
-```
+```bash
 ansible-playbook playbook.yml -i hosts --syntax-check
 ```
 Run the tests (no root, no Raspberry Pi needed: role variables, playbook structure, template rendering, `install.sh`, and the behaviour of `CheckAP.sh` and of the NetworkManager dispatcher with mocked `nmcli` / `systemctl`; see [tests/README.md](tests/README.md)) :
-```
+```bash
 ansible-playbook tests/test.yml
 ```
 
