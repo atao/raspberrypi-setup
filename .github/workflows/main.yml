@@ -33,3 +33,13 @@ jobs:
           ansible-galaxy collection install -r requirements.yml
       - name: Syntax check
         run: ansible-playbook playbook.yml -i hosts --syntax-check
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Ansible
+        run: pipx install ansible-core
+      - name: Run tests
+        run: ansible-playbook tests/test.yml

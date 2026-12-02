@@ -1,0 +1,292 @@
+---
+# Tests locaux du playbook : ne modifient pas le système (tout est écrit
+# dans un répertoire temporaire), ne demandent ni root ni Raspberry Pi.
+#   ansible-playbook tests/test.yml
+
+- name: "Tests : structure du playbook et variables"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    test_root: "{{ playbook_dir }}/.."
+    test_playbook: >-
+      {{ lookup('ansible.builtin.file', test_root ~ '/playbook.yml')
+         | from_yaml }}
+    test_roles: "{{ test_playbook[0].roles | map(attribute='role') | list }}"
+  tasks:
+    - name: Load AP role variables
+      ansible.builtin.include_vars:
+        file: "{{ test_root }}/roles/ap/vars/main.yml"
+
+    - name: Check AP variables
+      ansible.builtin.assert:
+        that:
+          - ap_psk | length >= 8
+          - ap_psk | length <= 63
+          - ap_ssid | length >= 1
+          - ap_ssid | length <= 32
+          - ap_wireless_band in ['a', 'bg']
+          - ap_ipv4_address is match('^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$')
+        fail_msg: "Variables du rôle ap invalides"
+
+    - name: Load standard role variables
+      ansible.builtin.include_vars:
+        file: "{{ test_root }}/roles/standard/vars/main.yml"
+
+    - name: Check standard variables
+      ansible.builtin.assert:
+        that:
+          - "'fail2ban' in standard_apt_packages"
+          - standard_apt_packages | length
+              == standard_apt_packages | unique | length
+          - standard_fail2ban_maxretry | int > 0
+          - standard_fail2ban_sshd_maxretry | int > 0
+          - "'127.0.0.1/8' in standard_fail2ban_ignoreip"
+          - standard_colorscheme_solarized_url is match('^https://')
+        fail_msg: "Variables du rôle standard invalides"
+
+    - name: Check that every role of the playbook has tasks
+      ansible.builtin.stat:
+        path: "{{ test_root }}/roles/{{ item }}/tasks/main.yml"
+      loop: "{{ test_roles }}"
+      register: test_role_tasks
+
+    - name: Assert role tasks exist
+      ansible.builtin.assert:
+        that: item.stat.exists
+        fail_msg: "roles/{{ item.item }}/tasks/main.yml introuvable"
+        quiet: true
+      loop: "{{ test_role_tasks.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Check role order and tags
+      ansible.builtin.assert:
+        that:
+          # containers a besoin de Docker
+          - test_roles.index('docker') < test_roles.index('containers')
+          # display ne doit tourner qu'avec --tags display
+          - "'never' in (test_playbook[0].roles
+              | selectattr('role', 'equalto', 'display') | first).tags"
+        fail_msg: "Ordre ou tags des rôles incorrects"
+
+    - name: Check that each role is tagged with its own name
+      ansible.builtin.assert:
+        that: item.role in item.tags
+        fail_msg: "Le rôle {{ item.role }} n'a pas de tag à son nom"
+        quiet: true
+      loop: "{{ test_playbook[0].roles }}"
+      loop_control:
+        label: "{{ item.role }}"
+
+- name: "Tests : rendu des templates"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    test_root: "{{ playbook_dir }}/.."
+  vars_files:
+    - ../roles/standard/vars/main.yml
+    - ../roles/ap/vars/main.yml
+  tasks:
+    - name: Create temporary directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .pi-tests
+      register: test_tmp
+
+    - name: Render templates
+      ansible.builtin.template:
+        src: "{{ test_root }}/roles/{{ item.role }}/templates/{{ item.src }}"
+        dest: "{{ test_tmp.path }}/{{ item.src | regex_replace('\\.j2$', '') }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {role: standard, src: jail.local.j2, mode: '0644'}
+        - {role: standard, src: vimrc.j2, mode: '0644'}
+        - {role: ap, src: CheckAP.sh.j2, mode: '0755'}
+
+    - name: Read rendered jail.local
+      ansible.builtin.slurp:
+        src: "{{ test_tmp.path }}/jail.local"
+      register: test_jail_raw
+
+    - name: Check jail.local content
+      vars:
+        jail: "{{ test_jail_raw.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'[DEFAULT]' in jail"
+          - "'[sshd]' in jail"
+          - "'enabled = true' in jail"
+          - "('ignoreip = ' ~ standard_fail2ban_ignoreip | join(' ')) in jail"
+          - "('maxretry = ' ~ standard_fail2ban_sshd_maxretry) in jail"
+          - "('bantime = ' ~ standard_fail2ban_sshd_bantime) in jail"
+          - "'_SYSTEMD_UNIT=ssh.service' in jail"
+          # aucune variable Jinja non rendue
+          - jail is not search('[{][{]')
+        fail_msg: "jail.local mal rendu"
+
+    - name: Check that the rendered shell script is valid bash
+      ansible.builtin.command:
+        argv: [bash, -n, "{{ test_tmp.path }}/CheckAP.sh"]
+      changed_when: false
+
+    - name: Check that install.sh is valid bash
+      ansible.builtin.command:
+        argv: [bash, -n, "{{ test_root }}/install.sh"]
+      changed_when: false
+
+    - name: Read rendered CheckAP.sh
+      ansible.builtin.slurp:
+        src: "{{ test_tmp.path }}/CheckAP.sh"
+      register: test_checkap_raw
+
+    - name: Check CheckAP.sh uses the configured connection name
+      ansible.builtin.assert:
+        that:
+          - ('AP_CONN="' ~ ap_conn_name ~ '"')
+              in (test_checkap_raw.content | b64decode)
+
+    - name: Run install.sh without arguments (must refuse)
+      ansible.builtin.command:
+        argv: [bash, "{{ test_root }}/install.sh"]
+      environment:
+        TERM: dumb
+      register: test_install_noargs
+      changed_when: false
+      failed_when: >-
+        test_install_noargs.rc != 1
+        or 'No arguments supplied' not in test_install_noargs.stdout
+
+    - name: Save temporary directory for the next play
+      ansible.builtin.set_fact:
+        test_tmp_path: "{{ test_tmp.path }}"
+
+- name: "Tests : comportement de CheckAP.sh (nmcli simulé)"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    test_root: "{{ playbook_dir }}/.."
+    test_mock_dir: "{{ test_tmp_path }}/mockbin"
+    test_script: "{{ test_tmp_path }}/CheckAP.sh"
+    test_scenarios:
+      - name: eth-up-ap-active
+        env: {MOCK_ETH_STATE: connected, MOCK_AP_ACTIVE: "yes"}
+        rc: 0
+        stdout: "disabled (Ethernet connected)"
+        calls: "connection down RaspberryAP"
+      - name: eth-up-ap-inactive
+        env: {MOCK_ETH_STATE: connected, MOCK_AP_ACTIVE: "no"}
+        rc: 0
+        stdout: "already disabled"
+        calls: ""
+      - name: eth-down-ap-active
+        env: {MOCK_ETH_STATE: unavailable, MOCK_AP_ACTIVE: "yes"}
+        rc: 0
+        stdout: "already enabled"
+        calls: ""
+      - name: eth-down-ap-inactive
+        env: {MOCK_ETH_STATE: disconnected, MOCK_AP_ACTIVE: "no"}
+        rc: 0
+        stdout: "enabled (Ethernet unavailable)"
+        calls: "connection up RaspberryAP"
+      - name: eth-connecting-is-not-connected
+        env: {MOCK_ETH_STATE: "connecting (getting IP configuration)"}
+        rc: 0
+        stdout: "enabled (Ethernet unavailable)"
+        calls: "connection up RaspberryAP"
+      - name: no-eth-interface
+        env: {MOCK_ETH: absent, MOCK_AP_ACTIVE: "no"}
+        rc: 0
+        stdout: "enabled (Ethernet unavailable)"
+        calls: "connection up RaspberryAP"
+      - name: ap-up-fails
+        env: {MOCK_ETH_STATE: disconnected, MOCK_UP_RC: "4"}
+        rc: 1
+        stdout: ""
+        stderr: "Failed to enable AP"
+        calls: "connection up RaspberryAP"
+  tasks:
+    - name: Install the nmcli mock
+      block:
+        - name: Create mock directory
+          ansible.builtin.file:
+            path: "{{ test_mock_dir }}"
+            state: directory
+            mode: '0755'
+
+        - name: Copy nmcli mock
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/files/nmcli"
+            dest: "{{ test_mock_dir }}/nmcli"
+            mode: '0755'
+
+    - name: Run CheckAP.sh scenarios
+      ansible.builtin.command:
+        argv: [bash, "{{ test_script }}"]
+      environment: "{{ item.env | combine({
+          'PATH': test_mock_dir ~ ':/usr/bin:/bin',
+          'MOCK_LOG': test_tmp_path ~ '/' ~ item.name ~ '.log'}) }}"
+      loop: "{{ test_scenarios }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: test_runs
+      changed_when: false
+      failed_when: false
+
+    - name: Read nmcli calls
+      ansible.builtin.command:
+        argv: [cat, "{{ test_tmp_path }}/{{ item.name }}.log"]
+      loop: "{{ test_scenarios }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: test_calls
+      changed_when: false
+      failed_when: false
+
+    - name: Check scenario results
+      ansible.builtin.assert:
+        that:
+          - item.0.rc == item.1.item.rc
+          - item.1.item.stdout in item.0.stdout
+          - (item.1.item.stderr | default('')) in item.0.stderr
+          - item.1.stdout == item.1.item.calls
+          - "'appel inattendu' not in item.0.stderr"
+        fail_msg: >-
+          {{ item.1.item.name }} : rc={{ item.0.rc }}
+          stdout={{ item.0.stdout }} stderr={{ item.0.stderr }}
+          appels={{ item.1.stdout }}
+        quiet: true
+      loop: "{{ test_runs.results | zip(test_calls.results) | list }}"
+      loop_control:
+        label: "{{ item.1.item.name }}"
+
+    - name: Run CheckAP.sh without nmcli (must exit 2)
+      ansible.builtin.command:
+        argv: [/bin/bash, "{{ test_script }}"]
+      environment:
+        PATH: /nonexistent
+      register: test_no_nmcli
+      changed_when: false
+      failed_when: >-
+        test_no_nmcli.rc != 2
+        or 'nmcli not found' not in test_no_nmcli.stderr
+
+    - name: Run CheckAP.sh in debug mode
+      ansible.builtin.command:
+        argv: [bash, "{{ test_script }}", debug]
+      environment:
+        PATH: "{{ test_mock_dir }}:/usr/bin:/bin"
+        MOCK_AP_ACTIVE: "no"
+        MOCK_ETH_STATE: connected
+      register: test_debug
+      changed_when: false
+      failed_when: >-
+        test_debug.rc != 0
+        or "Ethernet interface detected: 'eth0'" not in test_debug.stdout
+
+    - name: Remove temporary directory
+      ansible.builtin.file:
+        path: "{{ test_tmp_path }}"
+        state: absent
