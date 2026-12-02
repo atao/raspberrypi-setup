@@ -520,60 +520,12 @@
   vars:
     test_root: "{{ playbook_dir }}/.."
     test_install_mocks: "{{ test_tmp_path }}/install-bin"
-    test_upgrade: "sudo apt upgrade -y"
-    # Simulated apt log: blocks dated "ago" seconds back, with an Upgrade:
-    # or Install: line. "history: null" = no log at all.
-    test_install_cases:
-      - name: no-apt-history
-        history: null
-        upgrade: true
-      - name: last-upgrade-2h-ago
-        history: [{ago: 7200, type: Upgrade}]
-        upgrade: true
-      - name: last-upgrade-10min-ago
-        history: [{ago: 7200, type: Upgrade}, {ago: 600, type: Upgrade}]
-        upgrade: false
-      # a recent installation is not an upgrade
-      - name: recent-install-only
-        history: [{ago: 10800, type: Upgrade}, {ago: 600, type: Install}]
-        upgrade: true
-      - name: recent-upgrade-then-install
-        history: [{ago: 1200, type: Upgrade}, {ago: 300, type: Install}]
-        upgrade: false
-      - name: unreadable-history
-        history: garbage
-        upgrade: true
   tasks:
     - name: Install the install.sh mocks
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/files/install-bin/"
         dest: "{{ test_install_mocks }}/"
         mode: '0755'
-
-    - name: Write the simulated apt histories
-      vars:
-        test_now: "{{ now().timestamp() | int }}"
-      ansible.builtin.copy:
-        dest: "{{ test_tmp_path }}/history-{{ item.name }}.log"
-        mode: '0644'
-        content: |
-          {% if item.history is string %}
-          Start-Date: not a date
-          Upgrade:
-          {% else %}
-          {% for e in item.history %}
-
-          Start-Date: {{ '%Y-%m-%d  %H:%M:%S'
-                         | ansible.builtin.strftime(test_now | int - e.ago) }}
-          Commandline: apt-get -y install foo
-          {{ e.type }}: foo:arm64 (1.0-1, 1.0-2)
-          End-Date: {{ '%Y-%m-%d  %H:%M:%S'
-                       | ansible.builtin.strftime(test_now | int - e.ago + 5) }}
-          {% endfor %}
-          {% endif %}
-      loop: "{{ test_install_cases | rejectattr('history', 'none') | list }}"
-      loop_control:
-        label: "{{ item.name }}"
 
     - name: Run install.sh
       ansible.builtin.command:
@@ -582,48 +534,34 @@
         PATH: "{{ test_install_mocks }}:/usr/bin:/bin"
         TERM: dumb
         HOME: "{{ test_tmp_path }}"
-        APT_HISTORY_LOG: "{{ test_tmp_path }}/history-{{ item.name }}.log"
-        MOCK_LOG: "{{ test_tmp_path }}/install-{{ item.name }}.calls"
-      loop: "{{ test_install_cases }}"
-      loop_control:
-        label: "{{ item.name }}"
-      register: test_install_runs
+        MOCK_LOG: "{{ test_tmp_path }}/install.calls"
+      register: test_install_run
       changed_when: false
       failed_when: false
 
     - name: Read install.sh calls
       ansible.builtin.command:
-        argv: [cat, "{{ test_tmp_path }}/install-{{ item.name }}.calls"]
-      loop: "{{ test_install_cases }}"
-      loop_control:
-        label: "{{ item.name }}"
+        argv: [cat, "{{ test_tmp_path }}/install.calls"]
       register: test_install_calls
       changed_when: false
 
     - name: Check install.sh results
       vars:
-        run: "{{ item.0 }}"
-        calls: "{{ item.1.stdout }}"
-        case: "{{ item.1.item }}"
+        calls: "{{ test_install_calls.stdout }}"
       ansible.builtin.assert:
         that:
-          - run.rc == 0
-          - "'Enjoy' in run.stdout"
+          - test_install_run.rc == 0
+          - "'Enjoy' in test_install_run.stdout"
           - "'sudo apt update' in calls"
           - "'sudo apt install ansible git -y' in calls"
           # tags and extra arguments passed on to ansible-playbook
           - "'ansible-playbook playbook.yml -i hosts --tags standard,ap
               -e ap_psk=x' in calls"
-          - (test_upgrade in calls) == case.upgrade
-          - ('skipping upgrade' in run.stdout) == (not case.upgrade)
+          - "'apt upgrade' not in calls"
         fail_msg: >-
-          {{ case.name }} : rc={{ run.rc }} stdout={{ run.stdout }}
-          stderr={{ run.stderr }} calls={{ calls }}
+          rc={{ test_install_run.rc }} stdout={{ test_install_run.stdout }}
+          stderr={{ test_install_run.stderr }} calls={{ calls }}
         quiet: true
-      loop: "{{ test_install_runs.results | zip(test_install_calls.results)
-                | list }}"
-      loop_control:
-        label: "{{ item.1.item.name }}"
 
 - name: "Tests: cleanup"
   hosts: localhost
