@@ -1,13 +1,19 @@
 ---
-apt_packages:
+docker_apt_packages:
   - ca-certificates
   - curl
   - gnupg
 
-old_packages:
+docker_old_packages:
   - docker.io
   - docker-doc
   - docker-compose
   - podman-docker
   - containerd
   - runc
+
+# Script officiel get.docker.com, épinglé sur un commit de
+# https://github.com/docker/docker-install
+# (il gère aussi Raspberry Pi OS 32 bits)
+docker_install_script_url: "{{ 'https://raw.githubusercontent.com/docker/' \
+  'docker-install/8ad27bd3ac871feabe62f1d926c4067800c1732f/install.sh' }}"

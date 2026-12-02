@@ -3,5 +3,5 @@
   become: true
   become_user: root
   ansible.builtin.apt:
-    name: "{{ apt_packages }}"
+    name: "{{ wifi_apt_packages }}"
     update_cache: true

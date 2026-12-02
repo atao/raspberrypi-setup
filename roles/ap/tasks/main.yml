@@ -1,97 +1,74 @@
 ---
-- name: install AP
+- name: Install AP
+  become: true
+  become_user: root
+  tags: ap
   block:
+    - name: Warn if the default AP passphrase is still used
+      ansible.builtin.debug:
+        msg: >-
+          ATTENTION : le point d'accès '{{ ap_ssid }}' utilise le mot de passe
+          par défaut '{{ ap_psk }}', connu de tous. Changez ap_psk dans
+          roles/ap/vars/main.yml ou passez -e ap_psk='...' (voir README).
+      when: ap_psk == 'raspberry'
+
     - name: Install NetworkManager (Debian family)
-      apt:
+      ansible.builtin.apt:
         name: network-manager
         state: present
         update_cache: true
-      become: true
-      when: ansible_os_family == "Debian"
+      when: ansible_facts['os_family'] == "Debian"
 
-    - name: Fail if nmcli not available
-      command: nmcli --version
-      register: nmcli_check
-      failed_when: nmcli_check.rc != 0
+    - name: Check that nmcli is available
+      ansible.builtin.command: nmcli --version
       changed_when: false
-      become: true
 
     - name: Copy templated CheckAP.sh to /usr/local/bin
-      template:
+      ansible.builtin.template:
         src: CheckAP.sh.j2
         dest: /usr/local/bin/CheckAP.sh
         owner: root
         group: root
         mode: '0755'
-      become: true
 
-    - name: Find managed Wi‑Fi interface
-      command: nmcli -t -f DEVICE,TYPE,STATE device status
-      register: nmcli_devices
+    - name: List NetworkManager devices
+      ansible.builtin.command: nmcli -t -f DEVICE,TYPE device status
+      register: ap_nmcli_devices
       changed_when: false
-      failed_when: false
-      become: true
 
-    - name: Set wifi_iface fact from nmcli output (if any)
-      set_fact:
-        wifi_iface: >
-         "{{ (nmcli_devices.stdout_lines
-         | select('match', '^[^:]+:wifi:')
-         | list)[0].split(':')[0] }}"
-      when: >
-          nmcli_devices.stdout_lines is defined and
-          (nmcli_devices.stdout_lines | select('match',
-          '^[^:]+:wifi:') | list | length) > 0
+    - name: Find managed Wi-Fi interface
+      ansible.builtin.set_fact:
+        ap_wifi_iface: >-
+          {{ (ap_nmcli_devices.stdout_lines
+              | select('match', '^[^:]+:wifi$')
+              | first
+              | default('')).split(':')[0] }}
 
-    - name: Fail if no managed Wi‑Fi interface found
-      fail:
-        msg: "No managed Wi‑Fi interface found; cannot create AP."
-      when: wifi_iface is not defined
+    - name: Fail if no managed Wi-Fi interface found
+      ansible.builtin.fail:
+        msg: "No managed Wi-Fi interface found; cannot create AP."
+      when: ap_wifi_iface | length == 0
 
-    - name: Delete existing NM connection with same name (ignore failure)
-      command: nmcli connection delete "{{ ap_conn_name }}"
-      register: del_conn
-      failed_when: false
-      changed_when: del_conn.rc == 0
-      become: true
-
-    - name: Create NM Wi‑Fi connection
-      command: >
-        nmcli connection add type wifi ifname
-        {{ wifi_iface }} con-name {{ ap_conn_name }}
-        autoconnect no ssid {{ ap_ssid }}
-      register: add_conn
-      failed_when: add_conn.rc != 0
-      become: true
-
-    - name: Configure AP mode, band and IPv4 method
-      command: >
-        nmcli connection modify {{ ap_conn_name }}
-        802-11-wireless.mode ap 802-11-wireless.band
-        {{ ap_wireless_band }} ipv4.method shared
-      become: true
-
-    - name: Configure WPA2-PSK key management
-      command: >
-       nmcli connection modify {{ ap_conn_name }}
-       802-11-wireless-security.key-mgmt wpa-psk
-      become: true
-
-    - name: Set AP passphrase
-      command: >
-        nmcli connection modify {{ ap_conn_name }}
-        802-11-wireless-security.psk "{{ ap_psk }}"
-      become: true
-
-    - name: Network addressing for AP connection
-      command: >
-        sudo nmcli connection modify {{ ap_conn_name }}
-        ipv4.addresses 10.0.0.1/24 ipv4.method shared \
-        ipv6.method ignore
-      become: true
+    - name: Create or update the AP connection
+      community.general.nmcli:
+        conn_name: "{{ ap_conn_name }}"
+        type: wifi
+        ifname: "{{ ap_wifi_iface }}"
+        ssid: "{{ ap_ssid }}"
+        autoconnect: false
+        wifi:
+          mode: ap
+          band: "{{ ap_wireless_band }}"
+        wifi_sec:
+          key-mgmt: wpa-psk
+          psk: "{{ ap_psk }}"
+        ip4: "{{ ap_ipv4_address }}"
+        method4: shared
+        method6: ignore
+        state: present
 
     - name: Create systemd service to run CheckAP.sh at boot
-      copy:
+      ansible.builtin.copy:
         dest: /etc/systemd/system/checkap.service
         owner: root
         group: root
@@ -123,17 +100,10 @@
 
           [Install]
           WantedBy=multi-user.target
-      become: true
-
-    - name: Reload systemd daemon
-      systemd:
-        daemon_reload: true
-      become: true
 
     - name: Enable and start checkap.service
-      systemd:
+      ansible.builtin.systemd:
         name: checkap.service
+        daemon_reload: true
         enabled: true
         state: started
-      become: true
-  tags: ap

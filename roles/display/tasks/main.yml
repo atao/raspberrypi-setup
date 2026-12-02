@@ -3,14 +3,18 @@
   ansible.builtin.git:
     repo: https://github.com/goodtft/LCD-show.git
     dest: "{{ ansible_facts['env']['HOME'] }}/LCD-show"
-    clone: true
+    version: "{{ display_lcd_show_version }}"
 
-- name: Change rights on LCD-show
-  ansible.builtin.command: chmod -R 755 LCD-show
-  args:
-    chdir: "{{ ansible_facts['env']['HOME'] }}"
+- name: Make LCD-show scripts executable
+  ansible.builtin.file:
+    path: "{{ ansible_facts['env']['HOME'] }}/LCD-show"
+    mode: "0755"
+    recurse: true
 
 - name: Run script to configure screen
-  ansible.builtin.command: sudo ./LCD7B-show
+  become: true
+  become_user: root
+  ansible.builtin.command: "./{{ display_lcd_script }}"
   args:
     chdir: "{{ ansible_facts['env']['HOME'] }}/LCD-show"
+  changed_when: true

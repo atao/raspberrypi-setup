@@ -4,46 +4,51 @@
     path: /usr/bin/docker
   register: docker_exist
 
-- name: Uninstall all conflicting packages with Docker
-  ansible.builtin.apt:
-    name: "{{ old_packages }}"
-    state: absent
+- name: Install Docker
+  become: true
+  become_user: root
   when: not docker_exist.stat.exists
+  block:
+    - name: Uninstall all conflicting packages with Docker
+      ansible.builtin.apt:
+        name: "{{ docker_old_packages }}"
+        state: absent
 
-- name: Install Docker packages
+    - name: Install Docker prerequisites
+      ansible.builtin.apt:
+        name: "{{ docker_apt_packages }}"
+        update_cache: true
+
+    - name: Download docker install script
+      ansible.builtin.get_url:
+        url: "{{ docker_install_script_url }}"
+        dest: /tmp/get-docker.sh
+        mode: '0644'
+
+    - name: Run docker install script
+      ansible.builtin.command:
+        argv:
+          - sh
+          - /tmp/get-docker.sh
+      changed_when: true
+
+    - name: Remove docker install script
+      ansible.builtin.file:
+        path: /tmp/get-docker.sh
+        state: absent
+
+- name: Install Docker SDK for Python (required by community.docker)
   become: true
   become_user: root
   ansible.builtin.apt:
-    name: "{{ apt_packages }}"
-    update_cache: true
-  when: not docker_exist.stat.exists
-
-- name: Download docker install script
-  ansible.builtin.get_url:
-    url: https://get.docker.com
-    dest: "{{ ansible_facts['env']['HOME'] }}/get-docker.sh"
-    owner: "{{ ansible_facts['env']['LOGNAME'] }}"
-    group: "{{ ansible_facts['env']['LOGNAME'] }}"
-    mode: '0644'
-  when: not docker_exist.stat.exists
-
-- name: Run docker install script
-  ansible.builtin.command:
-    argv:
-      - sh
-      - "{{ ansible_facts['env']['HOME'] }}/get-docker.sh"
-  when: not docker_exist.stat.exists
+    name: python3-docker
+    state: present
 
 - name: Verify docker installation
-  command: docker -v
+  ansible.builtin.command: docker -v
   register: docker_version
+  changed_when: false
 
 - name: Docker version
-  debug:
+  ansible.builtin.debug:
     var: docker_version.stdout_lines
-
-- name: Remove docker install script
-  file:
-    path: "{{ ansible_facts['env']['HOME'] }}/get-docker.sh"
-    state: absent
-  when: not docker_exist.stat.exists

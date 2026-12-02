@@ -19,31 +19,32 @@ sdr_packages_to_install:
   - libfftw3-dev
   - moreutils
 
+# Versions épinglées (tag ou commit) pour des builds reproductibles
 sdr_compilations:
   - name: "RTL-SDR Blog V4 drivers"
     repo: "https://github.com/rtlsdrblog/rtl-sdr-blog"
-    version: "master"
+    version: "v1.3.6"
     dest: "/tmp/rtl-sdr-blog"
     binary: "/usr/local/bin/rtl_test"
     cmake_opts: "-DINSTALL_UDEV_RULES=ON -DDETACH_KERNEL_DRIVER=ON"
 
   - name: "csdr"
     repo: "https://github.com/ha7ilm/csdr"
-    version: "master"
+    version: "6ef2a74206887155290a54c7117636f66742f858"
     dest: "/tmp/csdr"
     binary: "/usr/bin/csdr"
     build_method: "make"
 
   - name: "rtl_433"
     repo: "https://github.com/merbanan/rtl_433"
-    version: "master"
+    version: "25.12"
     dest: "/tmp/rtl_433"
     binary: "/usr/local/bin/rtl_433"
     cmake_opts: ""
 
   - name: "multimon-ng"
     repo: "https://github.com/EliasOenal/multimon-ng"
-    version: "master"
+    version: "1.6.2"
     dest: "/tmp/multimon-ng"
     binary: "/usr/local/bin/multimon-ng"
     cmake_opts: ""
