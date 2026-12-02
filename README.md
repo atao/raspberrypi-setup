@@ -40,7 +40,7 @@ Next run command :
 curl -s https://raw.githubusercontent.com/atao/raspberrypi-setup/main/install.sh | bash -s -- all
 ```
 
-At the end, the script upgrades the system packages (`apt upgrade`). This step is skipped when the last upgrade done by the script is less than an hour old, so running it several times in a row (one tag after another, for example) doesn't upgrade each time. The time of the last upgrade is stored in `~/.local/state/raspberrypi-setup/last-upgrade`: delete this file to force the upgrade.
+At the end, the script upgrades the system packages (`apt upgrade`). This step is skipped when the system was upgraded less than an hour ago, whatever did it: an `apt upgrade` you ran yourself before the script, a previous run of the script, the `standard` role (`dist-upgrade`) or unattended-upgrades. The time of the last upgrade is read from apt's own log, `/var/log/apt/history.log`. When there was nothing to upgrade, apt logs nothing and the upgrade simply runs again, with nothing to do.
 
 ## Ansible
 
