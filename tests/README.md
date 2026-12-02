@@ -6,7 +6,7 @@ Tests of the playbook, written as an Ansible playbook so that no other tool is n
 ansible-playbook tests/test.yml
 ```
 
-They also run in CI (`Tests` job in [.github/workflows/main.yml](../.github/workflows/main.yml)) on every push and pull request.
+They also run in CI (`Syntax check & tests` job in [.github/workflows/main.yml](../.github/workflows/main.yml)) on every pull request and every push to `main`, except when only Markdown files or the licence change.
 
 ## What is tested
 
