@@ -6,6 +6,7 @@ sdr_packages_to_remove:
 
 sdr_packages_to_install:
   - git
+  - python3-pip
   - cmake
   - build-essential
   - libusb-1.0-0-dev
@@ -18,6 +19,11 @@ sdr_packages_to_install:
   - libx11-dev
   - libfftw3-dev
   - moreutils
+
+sdr_python_sources:
+  - name: "urh-ng"
+    repo: "https://github.com/PentHertz/urh-ng.git"
+    dest: "/tmp/urh-ng"
 
 # Pinned versions (tag or commit) for reproducible builds
 sdr_compilations:
