@@ -18,6 +18,7 @@
     - name: Clone Python SDR sources
       ansible.builtin.git:
         repo: "{{ item.repo }}"
+        version: "{{ item.version | default('HEAD') }}"
         dest: "{{ item.dest }}"
         force: true
       loop: "{{ sdr_python_sources }}"

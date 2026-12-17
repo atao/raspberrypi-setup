@@ -23,13 +23,14 @@ sdr_packages_to_install:
 sdr_python_sources:
   - name: "urh-ng"
     repo: "https://github.com/PentHertz/urh-ng.git"
+    version: "0a6fe54c94a204825a78bd32d1e446da1018eb13"
     dest: "/tmp/urh-ng"
 
 # Pinned versions (tag or commit) for reproducible builds
 sdr_compilations:
   - name: "RTL-SDR Blog V4 drivers"
     repo: "https://github.com/rtlsdrblog/rtl-sdr-blog"
-    version: "v1.3.6"
+    version: "V1.4.1"
     dest: "/tmp/rtl-sdr-blog"
     binary: "/usr/local/bin/rtl_test"
     cmake_opts: "-DINSTALL_UDEV_RULES=ON -DDETACH_KERNEL_DRIVER=ON"
